@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from routing.sampling import (
+    RoutePath,
     build_checkpoints,
     eta_at,
     haversine_miles,
@@ -131,3 +132,30 @@ def test_resample_is_evenly_spaced_and_keeps_both_ends():
     assert sampled[-1] == pytest.approx(points[-1])
     assert len(sampled) == int(length // 10) + 2
     assert haversine_miles(sampled[0], sampled[1]) == pytest.approx(10, abs=0.05)
+
+
+def test_route_path_slice_covers_the_range_at_the_requested_step():
+    path = RoutePath(meridian_line(100))
+
+    sliced = path.slice(20, 50, 10)
+
+    assert haversine_miles(sliced[0], path.position_at(20)) == pytest.approx(0, abs=0.01)
+    assert haversine_miles(sliced[-1], path.position_at(50)) == pytest.approx(0, abs=0.01)
+    assert len(sliced) == 4
+    assert path.length == pytest.approx(route_length_miles(meridian_line(100)))
+
+
+def test_route_path_slice_of_a_tiny_range_still_has_two_points():
+    path = RoutePath(meridian_line(100))
+
+    assert len(path.slice(30, 30.2, 10)) == 2
+
+
+def test_checkpoints_know_where_their_owned_stretch_starts():
+    points = meridian_line(100)
+    checkpoints = build_checkpoints(points, sixty_mph(points), DEPARTURE, 25)
+
+    assert checkpoints[0].start_mile == 0
+    assert checkpoints[1].start_mile == pytest.approx(12.5)
+    assert checkpoints[1].end_mile == pytest.approx(37.5)
+    assert checkpoints[-1].end_mile == pytest.approx(route_length_miles(points))

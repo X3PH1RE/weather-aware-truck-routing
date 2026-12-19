@@ -21,6 +21,11 @@ class Checkpoint:
     mile: float
     eta: datetime
     owned_miles: float
+    start_mile: float = 0.0  # where the stretch this checkpoint owns begins
+
+    @property
+    def end_mile(self) -> float:
+        return self.start_mile + self.owned_miles
 
 
 def haversine_miles(a: LatLng, b: LatLng) -> float:
@@ -67,6 +72,28 @@ def _position_at(points: list[LatLng], cumulative: list[float], mile: float) -> 
     lat = points[lower][0] + fraction * (points[upper][0] - points[lower][0])
     lng = points[lower][1] + fraction * (points[upper][1] - points[lower][1])
     return lat, lng
+
+
+class RoutePath:
+    """A route with its cumulative distances computed once, for repeated slicing."""
+
+    def __init__(self, points: list[LatLng]):
+        self.points = points
+        self._cumulative = _cumulative_miles(points)
+        self.length = self._cumulative[-1] if points else 0.0
+
+    def position_at(self, mile: float) -> LatLng:
+        return _position_at(self.points, self._cumulative, mile)
+
+    def slice(self, start_mile: float, end_mile: float, step_miles: float) -> list[LatLng]:
+        """Points from `start_mile` to `end_mile`, `step_miles` apart, ends included."""
+        marks = [start_mile]
+        mark = start_mile + step_miles
+        while mark < end_mile - 1e-9:
+            marks.append(mark)
+            mark += step_miles
+        marks.append(end_mile)
+        return [self.position_at(m) for m in marks]
 
 
 def resample(points: list[LatLng], step_miles: float) -> list[LatLng]:
@@ -121,6 +148,7 @@ def build_checkpoints(
                 mile=mile,
                 eta=eta_at(profile, mile * scale, departure),
                 owned_miles=end - start,
+                start_mile=start,
             )
         )
     return checkpoints
