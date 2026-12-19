@@ -1,0 +1,78 @@
+.place {
+  position: relative;
+  padding-left: 28px;
+}
+
+/* Trip rail: a dot at the origin, a square at the destination, a line between. */
+.place::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 33px;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--ink);
+  background: var(--panel);
+  border-radius: 50%;
+}
+.place--destination::before {
+  border-radius: 2px;
+  background: var(--ink);
+}
+.search__trip {
+  position: relative;
+  display: grid;
+  gap: 12px;
+}
+.search__trip::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 52px;
+  bottom: 40px;
+  width: 2px;
+  background: repeating-linear-gradient(to bottom, var(--asphalt) 0 4px, transparent 4px 8px);
+}
+
+.place__panel {
+  position: absolute;
+  z-index: 20;
+  left: 28px;
+  right: 0;
+  top: calc(100% - 4px);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(24, 35, 45, 0.16);
+  max-height: 280px;
+  overflow: auto;
+}
+.place__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+}
+.place__option {
+  padding: 10px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.place__option:hover,
+.place__option.is-active {
+  background: #e7eef6;
+}
+.place__note {
+  margin: 0;
+  padding: 12px;
+  color: var(--asphalt);
+  font-size: 0.9375rem;
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--signal);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
