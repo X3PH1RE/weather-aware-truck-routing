@@ -1,7 +1,12 @@
 import { makeResponse, makeRoute } from "../test/fixtures";
 import { LEVELS, UNKNOWN_LEVEL } from "../lib/risk";
 import {
+  HEAT_WEIGHTS,
   checkpointsToGeoJSON,
+  heatWeight,
+  heatmapToGeoJSON,
+  heatmapWeightExpr,
+  worstLevelAt,
   levelColourExpression,
   midpoint,
   routeBounds,
@@ -66,5 +71,51 @@ describe("levelColourExpression", () => {
 
     for (const level of [...LEVELS, UNKNOWN_LEVEL]) expect(text).toContain(level.colour);
     expect(text).toContain('"match"');
+  });
+});
+
+
+describe("heatmap helpers", () => {
+  it("weights unknown as zero and No Travel as the maximum", () => {
+    expect(heatWeight(-1)).toBe(0);
+    expect(heatWeight(4)).toBe(1);
+    expect(HEAT_WEIGHTS).toEqual([...HEAT_WEIGHTS].sort((a, b) => a - b));
+  });
+
+  it("turns each point into one feature carrying a property per hour", () => {
+    const { heatmap } = makeResponse();
+
+    const collection = heatmapToGeoJSON(heatmap);
+
+    expect(collection.features).toHaveLength(2);
+    const first = collection.features[0]!;
+    expect(first.geometry.coordinates).toEqual([-90, 40]);
+    expect(Object.keys(first.properties)).toHaveLength(49);
+    expect(first.properties.r0).toBe(0);
+    expect(first.properties.r30).toBe(3);
+    expect(first.properties.r48).toBe(3);
+  });
+
+  it("reads the property for the chosen hour", () => {
+    const text = JSON.stringify(heatmapWeightExpr(12));
+
+    expect(text).toContain('"r12"');
+    expect(text).not.toContain('"r13"');
+    expect(text).toContain('"match"');
+    for (const weight of HEAT_WEIGHTS) expect(text).toContain(String(weight));
+  });
+
+  it("finds the worst level at an hour", () => {
+    const { heatmap } = makeResponse();
+
+    expect(worstLevelAt(heatmap, 0)).toBe(1);
+    expect(worstLevelAt(heatmap, 30)).toBe(3);
+  });
+
+  it("returns null when every point is unknown or there are no points", () => {
+    expect(worstLevelAt({ start: "x", hours: 49, points: [] }, 0)).toBeNull();
+    expect(
+      worstLevelAt({ start: "x", hours: 49, points: [{ lat: 0, lng: 0, risk: Array(49).fill(-1) }] }, 3),
+    ).toBeNull();
   });
 });
