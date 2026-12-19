@@ -174,7 +174,7 @@ def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: dateti
 def weather_at(series: HourlySeries | None, when: datetime) -> Weather | None
 ```
 
-- [ ] **Step 1: Write failing tests**: unit conversion (rain 2.54 mm gives 0.1 in; showers added; snowfall 2.54 cm gives 1.0 in); `snap(40.123, -75.987)` equals `(40.1, -76.0)`; points are deduped by snap and chunked at 100 per request (assert the call count for 250 distinct points); one failing chunk yields `None` for its points only; `weather_at` picks the nearest hour, returns `None` when `when` is more than 90 minutes beyond the last hour or before the first, and `None` when the chosen hour has any null wind, rain or snow value; results cached for 30 minutes (second call makes no HTTP request).
+- [ ] **Step 1: Write failing tests**: unit conversion (rain 2.54 mm gives 0.1 in; showers added; snowfall 2.54 cm gives 1.0 in); `snap(40.123, -75.987)` equals `(40.1, -76.0)`; points are deduped by snap and chunked at 100 per request (assert the call count for 250 distinct points); one failing chunk yields `None` for its points only; `weather_at` picks the nearest hour, returns `None` when `when` is more than 30 minutes beyond the last hour or before the first (an hourly value covers the half hour either side), and `None` when the chosen hour has any null wind, rain or snow value; results cached for 30 minutes (second call makes no HTTP request).
 - [ ] **Step 2: Run**; expect FAIL.
 - [ ] **Step 3: Implement** with concurrent chunk fetches (thread pool of 4) and Django cache keyed by snapped coordinate.
 - [ ] **Step 4: Run**; expect PASS. Commit on `feat/weather-client`, PR, merge.
