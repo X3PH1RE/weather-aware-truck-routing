@@ -6,6 +6,7 @@ from routing.sampling import (
     build_checkpoints,
     eta_at,
     haversine_miles,
+    resample,
     route_length_miles,
 )
 
@@ -118,3 +119,15 @@ def test_eta_at_clamps_outside_the_profile():
 
     assert eta_at(profile, -3.0, DEPARTURE) == DEPARTURE
     assert eta_at(profile, 50.0, DEPARTURE) == DEPARTURE + timedelta(seconds=600)
+
+
+def test_resample_is_evenly_spaced_and_keeps_both_ends():
+    points = meridian_line(100)
+    length = route_length_miles(points)
+
+    sampled = resample(points, 10)
+
+    assert sampled[0] == pytest.approx(points[0])
+    assert sampled[-1] == pytest.approx(points[-1])
+    assert len(sampled) == int(length // 10) + 2
+    assert haversine_miles(sampled[0], sampled[1]) == pytest.approx(10, abs=0.05)

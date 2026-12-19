@@ -69,6 +69,17 @@ def _position_at(points: list[LatLng], cumulative: list[float], mile: float) -> 
     return lat, lng
 
 
+def resample(points: list[LatLng], step_miles: float) -> list[LatLng]:
+    """Evenly spaced points along the route, always including the first and last."""
+    cumulative = _cumulative_miles(points)
+    length = cumulative[-1] if cumulative else 0.0
+    if length <= 0:
+        return points[:1]
+    marks = [i * step_miles for i in range(int(length // step_miles) + 1)]
+    marks.append(length)
+    return [_position_at(points, cumulative, mile) for mile in marks]
+
+
 def build_checkpoints(
     points: list[LatLng],
     profile: Profile,
