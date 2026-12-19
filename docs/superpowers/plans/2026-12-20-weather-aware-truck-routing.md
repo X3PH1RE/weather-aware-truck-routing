@@ -136,9 +136,9 @@ Average risk is mile-weighted over known checkpoints; `unknown` checkpoints (Non
 
 **Files:** Create `backend/spike/spike.py` (not committed), save sanitised responses to `backend/tests/fixtures/`.
 
-- [ ] **Step 1:** Put the key in `backend/.env`. Call TomTom `calculateRoute` for a ~1,000 mile trip with `travelMode=truck`, `maxAlternatives=2`, `vehicleCommercial=true`, `vehicleWeight` in kg, `routeRepresentation=polyline`, `computeTravelTimeFor=all`, and `instructionsType=coded` to get route offsets with travel times.
+- [x] **Step 1 (done, see spec section 9):** Put the key in `backend/.env`. Call TomTom `calculateRoute` for a ~1,000 mile trip with `travelMode=truck`, `maxAlternatives=2`, `vehicleCommercial=true`, `vehicleWeight` in kg, `routeRepresentation=polyline`, `computeTravelTimeFor=all`, and `instructionsType=coded` to get route offsets with travel times.
 - [ ] **Step 2:** Record: how many routes returned; whether guidance offsets or sections give per-point travel time (else interpolate by distance); point format; the exact weight parameter name and effect.
-- [ ] **Step 3:** Call Open-Meteo with 3 points, `hourly=wind_speed_10m,wind_gusts_10m,rain,showers,snowfall`, `wind_speed_unit=mph`, `forecast_days=3`, `timezone=UTC`; record field names, units, and whether nulls appear.
+- [ ] **Step 3:** Call Open-Meteo with 3 points, `hourly=wind_speed_10m,wind_gusts_10m,rain,showers,snowfall`, `wind_speed_unit=mph`, `start_date`/`end_date`, `timezone=UTC`; record field names, units, and whether nulls appear.
 - [ ] **Step 4:** Save trimmed responses as `tests/fixtures/tomtom_routes.json`, `tomtom_search.json`, `open_meteo.json`. Update the design doc section 9 and 6.4 with findings on a `docs/spike-findings` branch, PR, merge. Delete `spike/`.
 
 ### Task 6: TomTom client and three-route service
@@ -170,7 +170,7 @@ HTTP is called through one `_get(url, params)` function so tests patch a single 
 ```python
 @dataclass(frozen=True) class HourlySeries: times: list[datetime]; wind_mph: list[float | None]; gust_mph: list[float | None]; rain_in: list[float | None]; snow_in: list[float | None]
 def snap(lat: float, lng: float) -> tuple[float, float]   # rounds to 0.05 degrees
-def fetch_hourly(points: list[tuple[float, float]]) -> dict[tuple[float, float], HourlySeries | None]
+def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: datetime) -> dict[tuple[float, float], HourlySeries | None]
 def weather_at(series: HourlySeries | None, when: datetime) -> Weather | None
 ```
 
