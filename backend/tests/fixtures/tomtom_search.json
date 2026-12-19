@@ -1,0 +1,108 @@
+{
+ "summary": {
+  "query": "denver",
+  "queryType": "NON_NEAR",
+  "queryTime": 45,
+  "numResults": 5,
+  "offset": 0,
+  "totalResults": 100,
+  "fuzzyLevel": 1,
+  "queryIntent": []
+ },
+ "results": [
+  {
+   "type": "Geography",
+   "score": 2.805989027,
+   "address": {
+    "municipality": "Denver",
+    "countrySecondarySubdivision": "Denver",
+    "countrySubdivision": "CO",
+    "countrySubdivisionName": "Colorado",
+    "countrySubdivisionCode": "CO",
+    "countryCode": "US",
+    "country": "United States",
+    "countryCodeISO3": "USA",
+    "freeformAddress": "Denver, CO"
+   },
+   "position": {
+    "lat": 39.738453,
+    "lon": -104.984853
+   }
+  },
+  {
+   "type": "Geography",
+   "score": 2.5966758728,
+   "address": {
+    "municipality": "Denver",
+    "countrySubdivision": "NC",
+    "countrySubdivisionName": "North Carolina",
+    "countrySubdivisionCode": "NC",
+    "countryCode": "US",
+    "country": "United States",
+    "countryCodeISO3": "USA",
+    "freeformAddress": "Denver, NC"
+   },
+   "position": {
+    "lat": 35.531952,
+    "lon": -81.030357
+   }
+  },
+  {
+   "type": "Geography",
+   "score": 2.5445375443,
+   "address": {
+    "municipality": "Denver",
+    "countrySecondarySubdivision": "Newaygo",
+    "countrySubdivision": "MI",
+    "countrySubdivisionName": "Michigan",
+    "countrySubdivisionCode": "MI",
+    "countryCode": "US",
+    "country": "United States",
+    "countryCodeISO3": "USA",
+    "freeformAddress": "Denver, MI"
+   },
+   "position": {
+    "lat": 43.597543,
+    "lon": -85.979732
+   }
+  },
+  {
+   "type": "Geography",
+   "score": 2.544107914,
+   "address": {
+    "municipality": "Denver",
+    "countrySecondarySubdivision": "Delaware",
+    "countrySubdivision": "NY",
+    "countrySubdivisionName": "New York",
+    "countrySubdivisionCode": "NY",
+    "countryCode": "US",
+    "country": "United States",
+    "countryCodeISO3": "USA",
+    "freeformAddress": "Denver, NY"
+   },
+   "position": {
+    "lat": 42.252759,
+    "lon": -74.531497
+   }
+  },
+  {
+   "type": "Geography",
+   "score": 2.5440750122,
+   "address": {
+    "municipality": "Denver",
+    "countrySecondarySubdivision": "Richland",
+    "countrySubdivision": "IL",
+    "countrySubdivisionName": "Illinois",
+    "countrySubdivisionCode": "IL",
+    "countryCode": "US",
+    "country": "United States",
+    "countryCodeISO3": "USA",
+    "freeformAddress": "Denver, IL"
+   },
+   "position": {
+    "lat": 38.840102,
+    "lon": -88.244274
+   }
+  }
+ ]
+}

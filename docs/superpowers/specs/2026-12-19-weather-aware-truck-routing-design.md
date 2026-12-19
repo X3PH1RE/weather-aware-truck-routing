@@ -105,7 +105,7 @@ If weather is missing for a checkpoint it is marked `unknown`, excluded from ave
 
 ### 6.4 Checkpoints, ETAs and owned miles
 - Checkpoints every N miles along the route points, plus origin and destination.
-- ETA = departure + travel time to that point. Preferred source is TomTom per-span duration and length; fallbacks are per-action offsets, then proportional by distance. The spike (section 9) picks which TomTom provides.
+- ETA = departure + travel time to that point. Source is the TomTom guidance instructions (`routeOffsetInMeters`, `travelTimeInSeconds`), interpolated linearly between maneuvers (section 9 findings). If guidance is missing, fall back to proportional by distance.
 - Each checkpoint owns the road from the midpoint to the previous checkpoint to the midpoint to the next; ends own half an interval. Owned miles sum to route length. "Severe miles" is the sum of owned miles at that level.
 - Average risk is the mile-weighted mean of level scores over known checkpoints.
 
@@ -165,3 +165,24 @@ Exact basemap (free, no key, such as OpenFreeMap or CARTO), colour palette, comp
 ## 14. Provider change (2026-12-20)
 
 HERE was the first choice, but its platform requires billing details before any access, even on the free plan, and the user's card was rejected. Switched to TomTom (freemium, no card): it has a truck travel mode, vehicle weight and `maxAlternatives`, plus search for geocoding. Everything else in this design is unchanged. TomTom's docs disagree on whether the free allowance (about 2,500 requests a day) applies to the current routing product, so the spike checks the dashboard quota too.
+
+## 9a. Spike findings (2026-12-20)
+
+Live calls, Chicago to Denver (about 1,000 miles) and Philadelphia to Pittsburgh.
+
+TomTom routing (`/routing/1/calculateRoute/{lat,lon}:{lat,lon}/json`, key as `key=` query param):
+- `travelMode=truck`, `maxAlternatives=2`, `vehicleCommercial=true`, `vehicleWeight` (kg) and `departAt` (ISO) were all accepted. A long trip returned three distinct routes natively (1,618 / 1,873 / 2,154 km), so the via-waypoint fallback only matters for short trips or when fewer come back.
+- `routes[i].summary` has `lengthInMeters`, `travelTimeInSeconds` (with traffic), `trafficDelayInSeconds`, `departureTime`, `arrivalTime`. Geometry is `routes[i].legs[0].points` as `{latitude, longitude}` objects, so no polyline decoding is needed.
+- `instructionsType=coded` gives `routes[i].guidance.instructions[]` with cumulative `routeOffsetInMeters` and `travelTimeInSeconds`. On all three routes they were monotonic and the last entry matched the summary exactly. They are sparse on highways (up to about 1,000 km between maneuvers), so ETAs are linear between maneuvers. This is a stated limitation.
+- The final few points of a route can be reported with `travelMode: other` in `sections`. We do not use sections.
+- Rate limit headers are not returned; the quota is visible in the TomTom dashboard.
+
+TomTom search (`/search/2/search/{query}.json`, `typeahead=true`, `countrySet=US`): results have `address.freeformAddress` for the label and `position.lat` / `position.lon`.
+
+Open-Meteo (`/v1/forecast`):
+- Multiple locations return a JSON list, one object per location. Hourly `time` strings have no offset and are UTC when `timezone=UTC`.
+- Units with `wind_speed_unit=mph`: wind `mp/h`, rain and showers `mm`, snowfall `cm`, as assumed.
+- `forecast_days` starts at 00:00 UTC today, so it cannot cover a departure several days out cheaply. The client uses `start_date` and `end_date` instead, spanning the earliest to latest ETA and the 48 hour heatmap window, capped at the 16 day horizon.
+- No null values appeared in this sample; the client still guards against them.
+
+Fixtures (downsampled, no secrets) are in `backend/tests/fixtures/`.
