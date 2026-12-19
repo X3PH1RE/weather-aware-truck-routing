@@ -113,6 +113,7 @@ If weather is missing for a checkpoint it is marked `unknown`, excluded from ave
 Compare routes by this tuple, smaller is better: (No Travel miles, Severe miles, High miles, average risk, duration). Miles are rounded to 0.1 before comparing.
 
 - "No Travel miles first" is my addition to the brief's order, because No Travel is worse than Severe.
+- Weather coverage comes first (my call, added during build): a route with under 80% of its miles covered by known weather ranks after routes with better coverage, so unknown stretches can never make a route look safer. Among routes on the same side of that line, the tuple above applies. The reason text says when coverage decided it.
 - If every route contains No Travel miles, still recommend the least bad and add a warning to consider delaying departure.
 - The response includes which criterion decided the winner, for example "Fewer Severe miles (0 vs 42)".
 - The brief says "balancing"; I follow its explicit priority order strictly, with duration as the final tiebreaker, and say so in the README.

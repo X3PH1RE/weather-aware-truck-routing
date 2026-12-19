@@ -143,3 +143,49 @@ def test_single_route_is_recommended_with_an_explanation():
 
     assert winner == "only"
     assert reason == "Only one route available"
+
+
+# ---- weather coverage ------------------------------------------------------
+
+
+def with_unknown(summary: RouteSummary, unknown: float) -> RouteSummary:
+    return RouteSummary(
+        route_id=summary.route_id,
+        miles_by_level=summary.miles_by_level,
+        unknown_miles=unknown,
+        avg_risk=summary.avg_risk,
+        duration_s=summary.duration_s,
+    )
+
+
+def known(route_id: str, miles: float = 100.0, **kwargs) -> RouteSummary:
+    summary = route(route_id, **kwargs)
+    levels = dict(summary.miles_by_level)
+    levels[Level.LOW] = miles - sum(v for k, v in levels.items() if k != Level.LOW)
+    return RouteSummary(route_id, levels, 0.0, summary.avg_risk, summary.duration_s)
+
+
+def test_a_route_with_mostly_unknown_weather_never_beats_a_known_one():
+    risky_but_known = known("known", high=30, severe=5)
+    all_unknown = RouteSummary("blind", {level: 0.0 for level in Level}, 100.0, 0.0, 30_000)
+
+    winner, reason = rank_routes([all_unknown, risky_but_known])
+
+    assert winner == "known"
+    assert "weather data" in reason.lower()
+
+
+def test_coverage_of_80_percent_is_good_enough_to_compete_on_risk():
+    mostly_known = with_unknown(known("a", miles=80), 20.0)  # exactly 80% known
+    safe_enough = known("b", high=10)
+
+    winner, _ = rank_routes([safe_enough, mostly_known])
+
+    assert winner == "a"
+
+
+def test_when_every_route_lacks_data_they_are_still_ranked_by_risk():
+    a = with_unknown(known("a", miles=10, high=5), 90.0)
+    b = with_unknown(known("b", miles=10, high=1), 90.0)
+
+    assert rank_routes([a, b])[0] == "b"

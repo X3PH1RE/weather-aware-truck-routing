@@ -2,4 +2,8 @@ from django.urls import path
 
 from . import views
 
-urlpatterns = [path("health", views.health, name="health")]
+urlpatterns = [
+    path("health", views.health, name="health"),
+    path("geocode/suggest", views.suggest_places, name="suggest"),
+    path("routes/analyze", views.analyze_routes, name="analyze"),
+]
