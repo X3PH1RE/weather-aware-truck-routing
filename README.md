@@ -25,7 +25,7 @@ Live app: _add the Vercel URL after deploying_
 
 Load rules: wind of 55 mph or more is No Travel for any load. Wind of 45 to 54 mph with a load over 30,000 lb is No Travel. Wind of 35 to 44 mph with a load over 40,000 lb is Severe.
 
-Boundary decisions: a value exactly on a lower bound belongs to the higher level (25 mph is Moderate). Rain of exactly 1.00 in/hr is Severe and snow of exactly 3.0 in/hr is Severe, so No Travel needs to be strictly above. Wind speed uses the 10 m hourly mean, and gusts are not used.
+Boundary decisions: a value exactly on a lower bound belongs to the higher level (25 mph is Moderate). Rain of exactly 1.00 in/hr is Severe and snow of exactly 3.0 in/hr is Severe, so No Travel needs to be strictly above. Wind speed uses the 10 m hourly mean. Gusts are shown in checkpoint details but do not change the risk level.
 
 ## Architecture
 
