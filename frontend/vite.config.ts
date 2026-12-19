@@ -15,5 +15,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // Process the matcher package through Vitest's own module graph. On Windows the same
+    // package can otherwise load twice (drive letter case), leaving matchers on a stale `expect`.
+    server: { deps: { inline: ["@testing-library/jest-dom"] } },
   },
 });
