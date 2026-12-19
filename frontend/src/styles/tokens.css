@@ -1,0 +1,27 @@
+:root {
+  /* Surface and ink */
+  --paper: #eef1f0;
+  --panel: #ffffff;
+  --ink: #18232d;
+  --asphalt: #5b6875;
+  --rule: #d5dbde;
+  --signal: #1d5fa8;
+  --signal-ink: #ffffff;
+  --focus: #1d5fa8;
+  --danger: #a32d22;
+
+  /* Risk scale, mirrors src/lib/risk.ts */
+  --risk-low: #2e8b72;
+  --risk-moderate: #e3b32f;
+  --risk-high: #e8782f;
+  --risk-severe: #c23a2e;
+  --risk-no-travel: #2a1238;
+  --risk-unknown: #9aa5b1;
+
+  /* Type */
+  --font-text: "Barlow", system-ui, sans-serif;
+  --font-figures: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+
+  --radius: 6px;
+  --panel-width: 420px;
+}
