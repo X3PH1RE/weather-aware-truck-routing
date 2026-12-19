@@ -10,13 +10,15 @@ import {
   LAYER,
   SOURCE,
   checkpointsToGeoJSON,
+  heatmapToGeoJSON,
   midpoint,
   routeBounds,
   routesToGeoJSON,
   segmentsToGeoJSON,
 } from "../map/layers";
 import { buildCheckpointPopup } from "../map/popup";
-import { addRouteLayers, clearData, setData } from "../map/setup";
+import { createFrameScheduler } from "../map/frameScheduler";
+import { addRouteLayers, clearData, setData, setHeatHour, setHeatVisible } from "../map/setup";
 import "./MapView.css";
 
 // Vite does not bundle MapLibre's worker on its own; point the library at the emitted file.
@@ -26,6 +28,7 @@ interface Props {
   data: AnalyzeResponse | null;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  heat: { visible: boolean; hour: number };
 }
 
 function pin(className: string): HTMLElement {
@@ -43,7 +46,7 @@ function chip(className: string, label: string): HTMLButtonElement {
   return node;
 }
 
-export function MapView({ data, selectedId, onSelect }: Props) {
+export function MapView({ data, selectedId, onSelect, heat }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markers = useRef<Marker[]>([]);
@@ -113,6 +116,22 @@ export function MapView({ data, selectedId, onSelect }: Props) {
     };
   }, []);
 
+  // Scrubbing only swaps one paint expression, at most once per frame. No data is re-sent.
+  const heatScheduler = useRef<ReturnType<typeof createFrameScheduler<number>> | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    heatScheduler.current = createFrameScheduler<number>((hour) => setHeatHour(map, hour));
+    return () => heatScheduler.current?.cancel();
+  }, [ready]);
+  useEffect(() => {
+    heatScheduler.current?.schedule(heat.hour);
+  }, [ready, heat.hour]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (ready && map) setHeatVisible(map, heat.visible);
+  }, [ready, heat.visible]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
@@ -126,6 +145,7 @@ export function MapView({ data, selectedId, onSelect }: Props) {
       return;
     }
 
+    setData(map, SOURCE.heat, heatmapToGeoJSON(data.heatmap));
     setData(map, SOURCE.routes, routesToGeoJSON(data.routes, selectedRoute.id));
     setData(map, SOURCE.segments, segmentsToGeoJSON(selectedRoute));
     setData(map, SOURCE.checkpoints, checkpointsToGeoJSON(selectedRoute));

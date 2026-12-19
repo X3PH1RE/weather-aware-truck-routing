@@ -1,5 +1,5 @@
 import type { ExpressionSpecification } from "maplibre-gl";
-import type { Checkpoint, Route } from "../api/types";
+import type { Checkpoint, Heatmap, Route } from "../api/types";
 import { LEVELS, UNKNOWN_LEVEL } from "../lib/risk";
 
 export const SOURCE = {
@@ -102,4 +102,46 @@ export function midpoint(route: Route): Position {
 export function levelColourExpression(): ExpressionSpecification {
   const pairs = LEVELS.flatMap((level, index) => [index, level.colour]);
   return ["match", ["get", "level"], ...pairs, UNKNOWN_LEVEL.colour] as unknown as ExpressionSpecification;
+}
+
+/** Heat weight for risk levels Low..No Travel. Low stays faint so calm weather barely shows. */
+export const HEAT_WEIGHTS = [0.1, 0.35, 0.6, 0.85, 1] as const;
+
+/** Unknown (-1) contributes no heat. */
+export function heatWeight(level: number): number {
+  return HEAT_WEIGHTS[level] ?? 0;
+}
+
+/** One point per corridor location; property `r<h>` holds the risk level at forecast hour h. */
+export function heatmapToGeoJSON(heatmap: Heatmap): Collection<Dot, Record<string, number>> {
+  return {
+    type: "FeatureCollection",
+    features: heatmap.points.map((point) => {
+      const properties: Record<string, number> = {};
+      point.risk.forEach((level, hour) => {
+        properties[`r${hour}`] = level;
+      });
+      return {
+        type: "Feature",
+        properties,
+        geometry: { type: "Point", coordinates: [point.lng, point.lat] },
+      };
+    }),
+  };
+}
+
+/** Weight expression for one forecast hour; switching hours only swaps this expression. */
+export function heatmapWeightExpr(hour: number): ExpressionSpecification {
+  const pairs = HEAT_WEIGHTS.flatMap((weight, level) => [level, weight]);
+  return ["match", ["get", `r${hour}`], ...pairs, 0] as unknown as ExpressionSpecification;
+}
+
+/** Highest known risk level on the corridor at an hour, or null when nothing is known. */
+export function worstLevelAt(heatmap: Heatmap, hour: number): number | null {
+  let worst: number | null = null;
+  for (const point of heatmap.points) {
+    const level = point.risk[hour];
+    if (level !== undefined && level >= 0 && (worst === null || level > worst)) worst = level;
+  }
+  return worst;
 }
