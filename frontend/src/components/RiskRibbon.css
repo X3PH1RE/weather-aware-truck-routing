@@ -1,0 +1,15 @@
+.ribbon {
+  display: flex;
+  gap: 1px;
+  height: 14px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.ribbon__cell {
+  flex-basis: 0;
+  min-width: 2px;
+}
+.ribbon__cell--unknown {
+  background: repeating-linear-gradient(135deg, var(--risk-unknown) 0 3px, #dfe4e8 3px 6px);
+}

@@ -26,3 +26,7 @@ Thumbs.db
 
 # Django
 staticfiles/
+
+# Browser tool output
+.playwright-mcp/
+scratch-*.png
