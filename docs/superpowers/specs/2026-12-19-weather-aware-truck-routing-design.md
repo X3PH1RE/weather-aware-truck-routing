@@ -21,19 +21,19 @@ Goals
 Non-goals
 - Accounts, saved trips, a database, authentication.
 - Hours-of-service, rest breaks, fuel stops, tolls.
-- Live traffic beyond what HERE already bakes into its durations.
+- Live traffic beyond what TomTom already bakes into its durations.
 - Native mobile.
 
 Anti-goals (failure even if it technically works)
 - Missing weather data silently treated as Low risk.
-- The HERE key reaching the browser or the repo.
+- The TomTom key reaching the browser or the repo.
 - Slider dragging that refetches data or drops frames.
 - Risk logic buried in views or UI code where it cannot be tested alone.
 
 ## 3. Approaches considered
 
 Routing provider (chosen with the user):
-- **A. HERE truck routing plus a fallback that guarantees three routes. Chosen.** Real truck mode, accepts gross weight, one key also covers geocoding. Cost: a dedupe/fallback step and dependence on one vendor.
+- **A. TomTom truck routing plus a fallback that guarantees three routes. Chosen.** Real truck mode, accepts vehicle weight, one key also covers search and geocoding. Cost: a dedupe/fallback step and dependence on one vendor.
 - B. Mapbox. Simpler, but car routing only and alternatives are not guaranteed. Rejected.
 - C. Self-hosted OSRM. Too much ops for the value. Rejected.
 - OpenRouteService (alternatives capped at 100 km) and Google large vehicle routing (gated access) were ruled out by research.
@@ -56,15 +56,15 @@ docs/       design, plan, README assets
 
 Backend modules, each independently testable:
 - `risk.py`: pure functions. Thresholds as data tables, `classify_wind/rain/snow`, load escalation, `checkpoint_level`. No I/O.
-- `sampling.py`: decode polyline, walk cumulative distance, emit checkpoints every N miles including origin and destination, assign each checkpoint the road miles it owns and its ETA.
-- `here_client.py`: autosuggest and truck routing, polyline decoding, response normalisation.
+- `sampling.py`: walk cumulative distance, emit checkpoints every N miles including origin and destination, assign each checkpoint the road miles it owns and its ETA.
+- `tomtom_client.py`: search suggestions and truck routing, point extraction, response normalisation.
 - `weather_client.py`: Open-Meteo batch fetch, chunking, unit conversion, caching.
 - `recommend.py`: ranking and explanation text.
 - `views.py` / `serializers.py`: thin HTTP layer with input validation.
 
 Frontend: a search form, route cards, a MapLibre map with route, checkpoint and heatmap layers, and a slider. Checkpoints render as a GeoJSON layer, not as DOM markers.
 
-The browser only talks to our Django API. Django holds the HERE key.
+The browser only talks to our Django API. Django holds the TomTom key.
 
 ## 5. API
 
@@ -104,8 +104,8 @@ Per checkpoint, take the hourly forecast value nearest its ETA. Wind is `wind_sp
 If weather is missing for a checkpoint it is marked `unknown`, excluded from averages, listed in `warnings`, and drawn grey. It is never treated as Low.
 
 ### 6.4 Checkpoints, ETAs and owned miles
-- Checkpoints every N miles along the decoded polyline, plus origin and destination.
-- ETA = departure + travel time to that point. Preferred source is HERE per-span duration and length; fallbacks are per-action offsets, then proportional by distance. The spike (section 9) picks which HERE provides.
+- Checkpoints every N miles along the route points, plus origin and destination.
+- ETA = departure + travel time to that point. Preferred source is TomTom per-span duration and length; fallbacks are per-action offsets, then proportional by distance. The spike (section 9) picks which TomTom provides.
 - Each checkpoint owns the road from the midpoint to the previous checkpoint to the midpoint to the next; ends own half an interval. Owned miles sum to route length. "Severe miles" is the sum of owned miles at that level.
 - Average risk is the mile-weighted mean of level scores over known checkpoints.
 
@@ -118,7 +118,7 @@ Compare routes by this tuple, smaller is better: (No Travel miles, Severe miles,
 - The brief says "balancing"; I follow its explicit priority order strictly, with duration as the final tiebreaker, and say so in the README.
 
 ### 6.6 Three routes
-Request HERE with `transportMode=truck`, `alternatives=2` and gross weight in kg. Drop near-duplicates by geometry overlap. If fewer than three distinct routes remain, synthesise more by routing via offset waypoints, deduping again. If three distinct routes are impossible (short trip), return what exists with a warning.
+Request TomTom with `travelMode=truck`, `maxAlternatives=2` and `vehicleWeight` in kg (with `vehicleCommercial=true`). Drop near-duplicates by geometry overlap. If fewer than three distinct routes remain, synthesise more by routing via offset waypoints, deduping again. If three distinct routes are impossible (short trip), return what exists with a warning.
 
 ### 6.7 Heatmap
 Corridor points are sampled along all routes about every 10 miles and merged on a 0.05 degree grid. They share one Open-Meteo batch with the checkpoints. Each point gets 49 integer risk values (hour 0 to 48), computed with the same `risk.py` including the load rules. Heatmap hour 0 is the departure hour. This shows conditions at a clock time, independent of where the truck is.
@@ -131,13 +131,13 @@ Corridor points are sampled along all routes about every 10 miles and merged on 
 - Loading, empty and error states for every request. Keyboard-usable form.
 
 ## 8. Performance
-- One HERE call and one batched, chunked, concurrent Open-Meteo fetch per analysis.
-- Weather cached by snapped coordinate for 30 minutes; HERE suggest responses cached briefly.
+- One TomTom call and one batched, chunked, concurrent Open-Meteo fetch per analysis.
+- Weather cached by snapped coordinate for 30 minutes; TomTom suggest responses cached briefly.
 - Checkpoints and heatmap are GPU layers fed by GeoJSON. Large payloads use compact integer arrays for the 49 hourly values.
 - Target: analysis of a ~1,000 mile trip returns in a few seconds; slider drag stays at display refresh rate.
 
 ## 9. Spike before building (throwaway)
-With the HERE key, call truck routing on a long trip and confirm: how many alternatives return, which span or action fields give per-point time, polyline format, and gross weight parameter names. Confirm Open-Meteo field names and units on a live call. Results update this doc.
+With the TomTom key, call truck routing on a long trip and confirm: how many alternatives return, which fields give per-point time (route sections or guidance offsets), the point format, and the exact weight parameter names. Confirm Open-Meteo field names and units on a live call. Results update this doc.
 
 ## 10. Testing
 - `risk.py`: table-driven tests at every threshold boundary and every load rule, both sides of each edge.
@@ -149,15 +149,19 @@ With the HERE key, call truck routing on a long trip and confirm: how many alter
 - GitHub Actions runs backend and frontend tests on every PR.
 
 ## 11. Delivery
-- Hosting (my call): Django on Render (gunicorn, WhiteNoise), frontend on Vercel, CORS locked to the frontend origin. `HERE_API_KEY` is a server env var only; `.env.example` is committed, `.env` is not.
+- Hosting (my call): Django on Render (gunicorn, WhiteNoise), frontend on Vercel, CORS locked to the frontend origin. `TOMTOM_API_KEY` is a server env var only; `.env.example` is committed, `.env` is not.
 - README: architecture, the rule table above, boundary decisions, how to run, how to test, deployment, known limits.
 - Loom outline: problem, risk rules and tests, recommendation demo on two scenarios (calm vs storm), heatmap slider, code tour, tradeoffs.
-- Open-Meteo and HERE attribution in the app footer.
+- Open-Meteo and TomTom attribution in the app footer.
 
 ## 12. Left to the builder
 Exact basemap (free, no key, such as OpenFreeMap or CARTO), colour palette, component structure, state library choice, chunk sizes and cache backend (local memory is fine).
 
 ## 13. Risks
-- HERE may return fewer than three alternatives; mitigated by the fallback in 6.6.
+- TomTom may return fewer than three alternatives; mitigated by the fallback in 6.6.
 - Free-tier limits; mitigated by caching and snapped coordinates.
 - Open-Meteo resolution is coarser than 10 miles, so adjacent checkpoints can share values; stated in the README.
+
+## 14. Provider change (2026-12-20)
+
+HERE was the first choice, but its platform requires billing details before any access, even on the free plan, and the user's card was rejected. Switched to TomTom (freemium, no card): it has a truck travel mode, vehicle weight and `maxAlternatives`, plus search for geocoding. Everything else in this design is unchanged. TomTom's docs disagree on whether the free allowance (about 2,500 requests a day) applies to the current routing product, so the spike checks the dashboard quota too.

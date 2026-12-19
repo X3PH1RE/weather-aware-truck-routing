@@ -4,9 +4,9 @@
 
 **Goal:** A React + Django app that returns three truck routes, classifies weather risk at each ETA-timed checkpoint, recommends the safest route, and shows routes, checkpoints and a 0 to 48 hour heatmap on a map.
 
-**Architecture:** Stateless Django REST backend holds the HERE key and all logic (pure `risk`, `sampling`, `recommend` modules, thin HTTP clients for HERE and Open-Meteo). A Vite React TypeScript frontend renders everything with MapLibre GPU layers; the heatmap ships 49 precomputed hourly risk values per point so the slider never refetches.
+**Architecture:** Stateless Django REST backend holds the TomTom key and all logic (pure `risk`, `sampling`, `recommend` modules, thin HTTP clients for TomTom and Open-Meteo). A Vite React TypeScript frontend renders everything with MapLibre GPU layers; the heatmap ships 49 precomputed hourly risk values per point so the slider never refetches.
 
-**Tech Stack:** Python 3.12, Django 5, DRF, pytest, ruff, `flexpolyline`, requests; Node 20, Vite, React, TypeScript, MapLibre GL JS, Vitest, Playwright.
+**Tech Stack:** Python 3.12, Django 5, DRF, pytest, ruff, requests; Node 20, Vite, React, TypeScript, MapLibre GL JS, Vitest, Playwright.
 
 **Spec:** `docs/superpowers/specs/2026-12-19-weather-aware-truck-routing-design.md`
 
@@ -21,7 +21,7 @@
 - Ranking tuple, smaller wins: (No Travel miles, Severe miles, High miles, average risk, duration_s); miles rounded to 0.1.
 - Interval choices 10, 25, 50 (default 25). Load 1 to 80,000 lb. Departure not in the past, within 14 days.
 - Snowfall cm divided by 2.54 for in/hr; rain = `rain` + `showers` mm divided by 25.4; wind from `wind_speed_10m` in mph.
-- HERE key only in server env (`HERE_API_KEY`); `.env` gitignored, `.env.example` committed.
+- TomTom key only in server env (`TOMTOM_API_KEY`); `.env` gitignored, `.env.example` committed.
 - No em dashes in docs or copy. No co-author or Claude attribution in commits or PRs.
 - Git flow: one branch per task off `main`, named `feat/<task-slug>`, PR to `main`, squash merge, delete branch. No `dev` branch.
 
@@ -30,8 +30,8 @@
 1. Trip shorter than the interval, or origin equal to destination: still yields origin and destination checkpoints, owned miles sum to route length (Task 3).
 2. ETA beyond the forecast window (long trips, late departures): checkpoint is `unknown` with a warning, not clamped to the last hour (Task 7).
 3. Open-Meteo returns `null` entries or a chunk fails: affected checkpoints `unknown`, others unaffected (Task 7).
-4. HERE returns one or two routes, or duplicates: fallback yields distinct routes or a warning, never duplicated routes presented as options (Task 6).
-5. Geocode with no results, HERE 429 or 5xx: friendly 4xx/5xx JSON error, no stack trace, UI shows a retryable message (Tasks 6, 8, 11).
+4. TomTom returns one or two routes, or duplicates: fallback yields distinct routes or a warning, never duplicated routes presented as options (Task 6).
+5. Geocode with no results, TomTom 429 or 5xx: friendly 4xx/5xx JSON error, no stack trace, UI shows a retryable message (Tasks 6, 8, 11).
 
 ---
 
@@ -45,7 +45,7 @@ backend/
     risk.py          thresholds, Level, Weather, Assessment, assess()
     sampling.py      haversine, build_checkpoints(), eta_at()
     recommend.py     summarize_route(), rank_routes()
-    here_client.py   suggest(), fetch_routes(), RawRoute
+    tomtom_client.py   suggest(), fetch_routes(), RawRoute
     route_service.py get_routes() (dedupe + via-waypoint fallback)
     weather_client.py fetch_hourly(), weather_at()
     heatmap.py       build_heatmap()
@@ -66,7 +66,7 @@ frontend/
 
 **Files:** Create `backend/` skeleton above, `backend/pyproject.toml`, `backend/.env.example`, `backend/tests/test_health.py`.
 
-**Interfaces:** Produces `GET /api/health` returning `{"status": "ok"}`; settings read `HERE_API_KEY`, `ALLOWED_ORIGINS`, `DJANGO_SECRET_KEY`, `DEBUG` from env.
+**Interfaces:** Produces `GET /api/health` returning `{"status": "ok"}`; settings read `TOMTOM_API_KEY`, `ALLOWED_ORIGINS`, `DJANGO_SECRET_KEY`, `DEBUG` from env.
 
 - [ ] **Step 1: Write failing test** `test_health_ok`: `client.get("/api/health")` is 200 with `{"status": "ok"}`.
 - [ ] **Step 2: Run** `cd backend && python -m pytest tests/test_health.py -v`; expect FAIL (no project).
@@ -132,18 +132,18 @@ Average risk is mile-weighted over known checkpoints; `unknown` checkpoints (Non
 - [ ] **Step 3: Implement** using a sort key tuple per Global Constraints; reason is built from the first position where winner and runner-up differ.
 - [ ] **Step 4: Run**; expect PASS. Commit on `feat/recommendation`, PR, merge.
 
-### Task 5: Spike HERE and Open-Meteo (throwaway, needs the HERE key)
+### Task 5: Spike TomTom and Open-Meteo (throwaway, needs the TomTom key)
 
 **Files:** Create `backend/spike/spike.py` (not committed), save sanitised responses to `backend/tests/fixtures/`.
 
-- [ ] **Step 1:** Put the key in `backend/.env`. Call HERE v8 `routes` for a ~1,000 mile trip with `transportMode=truck`, `alternatives=2`, `return=polyline,summary,travelSummary`, `spans=length,duration`, and the gross weight parameter; try `vehicle[grossWeight]` in kg.
-- [ ] **Step 2:** Record: how many routes returned; whether spans give per-point duration (else try actions); polyline format; the exact weight parameter name and effect.
+- [ ] **Step 1:** Put the key in `backend/.env`. Call TomTom `calculateRoute` for a ~1,000 mile trip with `travelMode=truck`, `maxAlternatives=2`, `vehicleCommercial=true`, `vehicleWeight` in kg, `routeRepresentation=polyline`, `computeTravelTimeFor=all`, and `instructionsType=coded` to get route offsets with travel times.
+- [ ] **Step 2:** Record: how many routes returned; whether guidance offsets or sections give per-point travel time (else interpolate by distance); point format; the exact weight parameter name and effect.
 - [ ] **Step 3:** Call Open-Meteo with 3 points, `hourly=wind_speed_10m,wind_gusts_10m,rain,showers,snowfall`, `wind_speed_unit=mph`, `forecast_days=3`, `timezone=UTC`; record field names, units, and whether nulls appear.
-- [ ] **Step 4:** Save trimmed responses as `tests/fixtures/here_routes.json`, `here_suggest.json`, `open_meteo.json`. Update the design doc section 9 and 6.4 with findings on a `docs/spike-findings` branch, PR, merge. Delete `spike/`.
+- [ ] **Step 4:** Save trimmed responses as `tests/fixtures/tomtom_routes.json`, `tomtom_search.json`, `open_meteo.json`. Update the design doc section 9 and 6.4 with findings on a `docs/spike-findings` branch, PR, merge. Delete `spike/`.
 
-### Task 6: HERE client and three-route service
+### Task 6: TomTom client and three-route service
 
-**Files:** Create `backend/routing/here_client.py`, `backend/routing/route_service.py`, tests `test_here_client.py`, `test_route_service.py`.
+**Files:** Create `backend/routing/tomtom_client.py`, `backend/routing/route_service.py`, tests `test_tomtom_client.py`, `test_route_service.py`.
 
 **Interfaces:** Consumes `Profile`, `haversine_miles`. Produces
 ```python
@@ -157,10 +157,10 @@ def get_routes(origin, dest, departure, gross_weight_lb) -> tuple[list[RawRoute]
 ```
 HTTP is called through one `_get(url, params)` function so tests patch a single seam.
 
-- [ ] **Step 1: Write failing tests** against the fixtures: `fetch_routes` decodes the polyline and builds a monotonic profile; `suggest` maps items and returns `[]` for no results; HERE 429 and 500 raise `UpstreamError`; `get_routes` with three distinct routes returns them with no warnings; with two routes triggers one via-waypoint call and returns three; when the fallback returns only duplicates, returns two routes plus a warning (never duplicates); `overlap_ratio` is above 0.9 for identical lines and below 0.5 for disjoint lines; routes above 0.9 overlap are dropped.
+- [ ] **Step 1: Write failing tests** against the fixtures: `fetch_routes` extracts the points and builds a monotonic profile; `suggest` maps items and returns `[]` for no results; TomTom 429 and 500 raise `UpstreamError`; `get_routes` with three distinct routes returns them with no warnings; with two routes triggers one via-waypoint call and returns three; when the fallback returns only duplicates, returns two routes plus a warning (never duplicates); `overlap_ratio` is above 0.9 for identical lines and below 0.5 for disjoint lines; routes above 0.9 overlap are dropped.
 - [ ] **Step 2: Run**; expect FAIL.
 - [ ] **Step 3: Implement** using the field names confirmed in Task 5. Fallback waypoint is the route midpoint offset perpendicular by about 8 percent of trip length, tried on both sides.
-- [ ] **Step 4: Run**; expect PASS. Commit on `feat/here-routing`, PR, merge.
+- [ ] **Step 4: Run**; expect PASS. Commit on `feat/tomtom-routing`, PR, merge.
 
 ### Task 7: Weather client
 
@@ -244,7 +244,7 @@ Endpoints: `GET /api/geocode/suggest`, `POST /api/routes/analyze` (shape in spec
 
 - [ ] **Step 1: Write the smoke test**: with the API mocked at the network layer, fill the form, submit, see three cards, a Recommended badge, checkpoint popups, and the heatmap slider changing its label.
 - [ ] **Step 2:** CI runs `ruff`, `pytest`, `vitest`, `npm run build` on every PR; Playwright runs on PRs to `main`.
-- [ ] **Step 3:** Deploy Django to Render (gunicorn, WhiteNoise, env `HERE_API_KEY`, `ALLOWED_ORIGINS`) and the frontend to Vercel (`VITE_API_URL`); run the smoke test against the hosted URL manually.
+- [ ] **Step 3:** Deploy Django to Render (gunicorn, WhiteNoise, env `TOMTOM_API_KEY`, `ALLOWED_ORIGINS`) and the frontend to Vercel (`VITE_API_URL`); run the smoke test against the hosted URL manually.
 - [ ] **Step 4:** Commit on `feat/ci-deploy`, PR, merge once CI is green.
 
 ### Task 14: Documentation and walkthrough prep
