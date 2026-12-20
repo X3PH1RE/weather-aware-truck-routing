@@ -223,3 +223,19 @@ def test_geometry_of_a_long_route_is_capped(monkeypatch):
     geometry = analyze(request())["routes"][0]["geometry"]
 
     assert 1000 < len(geometry) <= 1502
+
+
+def test_warns_to_delay_when_every_route_has_no_travel_miles(monkeypatch):
+    Env(monkeypatch, stormy_wind=60.0, calm_wind=60.0)
+
+    result = analyze(request())
+
+    assert any("delaying departure" in w for w in result["warnings"])
+
+
+def test_no_delay_warning_when_one_route_is_clear(monkeypatch):
+    Env(monkeypatch, stormy_wind=60.0, calm_wind=10.0)
+
+    result = analyze(request())
+
+    assert not any("delaying departure" in w for w in result["warnings"])

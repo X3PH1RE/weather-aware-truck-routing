@@ -37,6 +37,16 @@ describe("analyze", () => {
     expect(JSON.parse(init.body as string)).toEqual(request);
   });
 
+  it("declares a JSON content type on a POST but not on a GET, which would force a CORS preflight", async () => {
+    const post = mockFetch(200, { routes: [] });
+    await analyze(request);
+    expect((post.mock.calls[0]![1] as RequestInit).headers).toMatchObject({ "Content-Type": "application/json" });
+
+    const get = mockFetch(200, { results: [] });
+    await suggest("chi");
+    expect((get.mock.calls[0]![1] as RequestInit).headers).not.toHaveProperty("Content-Type");
+  });
+
   it("surfaces the server's error text in an ApiError", async () => {
     mockFetch(422, { error: "No truck route was found between those places." });
 

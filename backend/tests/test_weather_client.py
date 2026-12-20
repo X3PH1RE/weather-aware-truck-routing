@@ -250,3 +250,20 @@ def test_a_null_gust_does_not_make_the_hour_unknown():
 
     assert weather.wind_mph == 20.0
     assert weather.gust_mph is None
+
+
+def test_an_unreadable_body_is_an_upstream_error_not_a_crash(monkeypatch):
+    import requests
+
+    class Garbled:
+        status_code = 200
+
+        def json(self):
+            raise ValueError("not json")
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Garbled())
+
+    with pytest.raises(UpstreamError) as error:
+        weather_client._get({})
+
+    assert error.value.status == 502

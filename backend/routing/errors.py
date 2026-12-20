@@ -8,3 +8,10 @@ class UpstreamError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+class NotConfigured(UpstreamError):
+    """A required server-side setting (such as an API key) is missing."""
+
+    def __init__(self, message: str):
+        super().__init__(500, message)

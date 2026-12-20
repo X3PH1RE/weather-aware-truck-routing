@@ -31,6 +31,7 @@ export function SearchForm({ onSubmit, busy, suggestDelayMs = 300 }: Props) {
   const [load, setLoad] = useState("");
   const [interval, setInterval] = useState<IntervalMiles>(25);
 
+  const [, setDepartureCheckedAt] = useState(0); // a state change re-renders so the error shows
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const loadResult = validateLoad(load);
   const departureResult = validateDeparture(departure, new Date());
@@ -47,10 +48,16 @@ export function SearchForm({ onSubmit, busy, suggestDelayMs = 300 }: Props) {
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!canSubmit || !origin || !destination) return;
+    // Re-check against the clock now: the form may have sat open since it last rendered.
+    const freshDeparture = validateDeparture(departure, new Date());
+    if (freshDeparture.iso === undefined) {
+      setDepartureCheckedAt(Date.now());
+      return;
+    }
     onSubmit({
       origin,
       destination,
-      departure: departureResult.iso!,
+      departure: freshDeparture.iso,
       load_lbs: loadResult.value!,
       interval_miles: interval,
     });

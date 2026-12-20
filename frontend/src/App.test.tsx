@@ -113,4 +113,17 @@ describe("App", () => {
     expect(screen.getByText(/tomtom/i)).toBeInTheDocument();
     expect(screen.getByText(/openstreetmap/i)).toBeInTheDocument();
   });
+
+  it("pauses the forecast when the heatmap is hidden", async () => {
+    analyzeMock.mockResolvedValue(makeResponse());
+    render(<App />);
+    const user = await submitTrip();
+
+    await user.click(await screen.findByRole("button", { name: "Play" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: /weather heatmap/i }));
+
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+  });
 });

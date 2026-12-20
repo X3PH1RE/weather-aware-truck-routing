@@ -10,7 +10,7 @@ import requests
 from django.conf import settings
 from django.core.cache import cache
 
-from .errors import UpstreamError
+from .errors import NotConfigured, UpstreamError
 from .sampling import LatLng, Profile
 
 BASE_URL = "https://api.tomtom.com"
@@ -19,6 +19,7 @@ KG_PER_LB = 0.45359237
 TIMEOUT_S = 30
 SUGGEST_TTL_S = 600
 MIN_QUERY_LENGTH = 2
+MAX_QUERY_LENGTH = 200
 
 
 @dataclass(frozen=True)
@@ -40,7 +41,7 @@ class RawRoute:
 def _get(url: str, params: dict) -> dict:
     key = settings.TOMTOM_API_KEY
     if not key:
-        raise UpstreamError(500, "The routing service is not configured.")
+        raise NotConfigured("The routing service is not configured.")
     try:
         response = requests.get(url, params={**params, "key": key}, timeout=TIMEOUT_S)
     except requests.RequestException:
@@ -50,11 +51,14 @@ def _get(url: str, params: dict) -> dict:
         raise UpstreamError(
             response.status_code, f"The routing service returned status {response.status_code}."
         )
-    return response.json()
+    try:
+        return response.json()
+    except ValueError:
+        raise UpstreamError(502, "The routing service returned an unreadable response.") from None
 
 
 def suggest(query: str) -> list[Place]:
-    query = query.strip()
+    query = query.strip()[:MAX_QUERY_LENGTH]
     if len(query) < MIN_QUERY_LENGTH:
         return []
 
