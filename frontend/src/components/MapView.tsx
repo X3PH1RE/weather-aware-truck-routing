@@ -85,7 +85,9 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
       mapRef.current = created;
       created.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-      created.on("load", () => {
+      // Routes only need the style, not every basemap tile. `load` waits for the tiles, so a
+      // slow tile server would otherwise hide the routes as well.
+      created.once("style.load", () => {
         loaded = true;
         addRouteLayers(created);
 
