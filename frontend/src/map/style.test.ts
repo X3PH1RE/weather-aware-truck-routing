@@ -6,7 +6,10 @@ const STYLE = {
     openmaptiles: { type: "vector", url: "https://tiles.test/planet" },
     other: { type: "geojson", data: "x" },
   },
-  layers: [],
+  layers: [
+    { id: "background", type: "background" },
+    { id: "water", type: "fill", source: "openmaptiles" },
+  ],
 };
 const TILEJSON = { tiles: ["https://tiles.test/{z}/{x}/{y}.pbf"], minzoom: 0, maxzoom: 14 };
 
@@ -53,5 +56,20 @@ describe("loadStyle", () => {
     const result = await (await freshLoadStyle())();
 
     expect(result).toBe("https://tiles.openfreemap.org/styles/positron");
+  });
+
+  it("paints bundled land and borders above the background and below the tile layers", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => respond(url.includes("/styles/") ? STYLE : TILEJSON)),
+    );
+
+    const style = (await (await freshLoadStyle())()) as unknown as { layers: { id: string }[]; sources: object };
+
+    const ids = style.layers.map((layer) => layer.id);
+    expect(ids).toEqual(["background", "base-ocean", "base-land", "base-lakes", "base-states", "water"]);
+    expect(Object.keys(style.sources)).toEqual(
+      expect.arrayContaining(["base-land", "base-lakes", "base-states"]),
+    );
   });
 });
