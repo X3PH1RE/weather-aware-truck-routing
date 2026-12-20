@@ -29,9 +29,26 @@ export function useAnalysis() {
       });
   }, []);
 
+  /** Show a saved analysis (the storm demo) without calling the API. */
+  const showSaved = useCallback((data: AnalyzeResponse) => {
+    controller.current?.abort();
+    const request: AnalyzeRequest = {
+      origin: { label: "Chicago, IL", lat: data.routes[0]!.geometry[0]![1], lng: data.routes[0]!.geometry[0]![0] },
+      destination: {
+        label: "Denver, CO",
+        lat: data.routes[0]!.geometry.at(-1)![1],
+        lng: data.routes[0]!.geometry.at(-1)![0],
+      },
+      departure: data.departure,
+      load_lbs: data.load_lbs,
+      interval_miles: data.interval_miles,
+    };
+    setState({ status: "success", request, data });
+  }, []);
+
   const retry = useCallback(() => {
     if (state.status === "error") run(state.request);
   }, [state, run]);
 
-  return { state, run, retry };
+  return { state, run, retry, showSaved };
 }

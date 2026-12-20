@@ -1,7 +1,13 @@
 .app {
   display: grid;
   grid-template-columns: var(--panel-width) 1fr;
-  height: 100%;
+  /* One row exactly as tall as the window: the panel scrolls inside it, never the page. */
+  grid-template-rows: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  /* Containing block for visually-hidden text, so it cannot stretch the page. */
+  position: relative;
 }
 
 .panel {
@@ -51,10 +57,24 @@
     grid-template-rows: auto 60vh;
     height: auto;
     min-height: 100%;
+    overflow: visible;
   }
   .panel {
     overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--rule);
   }
+}
+
+.panel__demo {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 4px solid var(--signal, #1d5fa8);
+  background: #e8f0f8;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.panel__demo a {
+  color: var(--signal, #1d5fa8);
+  font-weight: 600;
 }
