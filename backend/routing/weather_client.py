@@ -1,5 +1,6 @@
 """Open-Meteo hourly forecasts, batched, cached and converted to the units the rules use."""
 
+import logging
 from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -11,6 +12,8 @@ from django.core.cache import cache
 from .errors import UpstreamError
 from .risk import Weather
 from .sampling import LatLng
+
+logger = logging.getLogger(__name__)
 
 API_URL = "https://api.open-meteo.com/v1/forecast"
 HOURLY_VARIABLES = "wind_speed_10m,wind_gusts_10m,rain,showers,snowfall"
@@ -51,7 +54,10 @@ def _get(params: dict) -> list | dict:
         raise UpstreamError(
             response.status_code, f"The weather service returned status {response.status_code}."
         )
-    return response.json()
+    try:
+        return response.json()
+    except ValueError:
+        raise UpstreamError(502, "The weather service returned an unreadable response.") from None
 
 
 def _scaled(values: list[float | None], divisor: float) -> list[float | None]:
@@ -90,7 +96,8 @@ def _fetch_chunk(chunk: list[LatLng], start: date, end: date) -> list[HourlySeri
     }
     try:
         data = _get(params)
-    except UpstreamError:
+    except UpstreamError as error:
+        logger.warning("Open-Meteo chunk failed with status %s", error.status)
         return [None] * len(chunk)
     items = data if isinstance(data, list) else [data]
     return [_parse(items[i]) if i < len(items) else None for i in range(len(chunk))]

@@ -102,8 +102,10 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
       }
       setReady(true);
     });
-    map.on("error", () => {
-      if (!loaded) setFailed(true);
+    map.on("error", (event) => {
+      // A failed tile or glyph names its source; only a style that cannot load is fatal.
+      const sourceId = (event as { sourceId?: string }).sourceId;
+      if (!loaded && !sourceId) setFailed(true);
     });
 
     return () => {

@@ -137,6 +137,11 @@ def analyze(req: AnalyzeRequest) -> dict:
         )
 
     winner, reason = rank_routes(summaries)
+    if all(summary.miles_by_level[Level.NO_TRAVEL] > 0 for summary in summaries):
+        warnings.append(
+            "Every route has No Travel stretches. The recommended route is the least bad option; "
+            "consider delaying departure."
+        )
     return {
         "routes": routes_json,
         "recommended_route_id": winner,

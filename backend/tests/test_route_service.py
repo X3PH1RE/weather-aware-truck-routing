@@ -152,6 +152,17 @@ def test_rate_limit_during_fallback_propagates(monkeypatch):
     assert error.value.status == 429
 
 
+def test_other_failure_during_fallback_keeps_the_routes_already_found(monkeypatch):
+    fake = FakeTomTom(
+        [make_route("a", 0.0), make_route("b", 0.5)], via_results=[UpstreamError(503, "down")]
+    )
+
+    routes, warnings = run(monkeypatch, fake)
+
+    assert len(routes) == 2
+    assert any("Could not look for more route options" in w for w in warnings)
+
+
 def test_no_routes_at_all_raises_a_clear_error(monkeypatch):
     with pytest.raises(UpstreamError) as error:
         run(monkeypatch, FakeTomTom([]))

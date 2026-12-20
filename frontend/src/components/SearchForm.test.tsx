@@ -72,6 +72,22 @@ describe("SearchForm", () => {
     expect(new Date(req.departure).getTime()).toBeGreaterThan(Date.now());
   });
 
+  it("re-checks the departure when submitting, in case the form sat open past it", async () => {
+    const { user, onSubmit } = setup();
+    await fillValidForm(user);
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 3 * 3_600_000);
+    try {
+      await user.click(screen.getByRole("button", { name: /find safest route/i }));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(await screen.findByText("Departure can't be in the past.")).toBeInTheDocument();
+  });
+
   it.each(["0", "90000", "12.5"])("shows an inline error for a load of %s", async (value) => {
     const { user } = setup();
     await user.type(screen.getByLabelText(/load weight/i), value);

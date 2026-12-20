@@ -5,7 +5,7 @@ import pytest
 from django.test import Client
 
 from routing import views
-from routing.errors import UpstreamError
+from routing.errors import NotConfigured, UpstreamError
 from routing.tomtom_client import Place
 
 
@@ -115,7 +115,7 @@ def test_get_is_not_allowed_on_analyze():
 
 @pytest.mark.parametrize(
     ("upstream_status", "http_status"),
-    [(429, 503), (400, 422), (404, 422), (403, 502), (503, 502), (500, 500)],
+    [(429, 503), (400, 422), (404, 422), (403, 502), (503, 502), (500, 502)],
 )
 def test_upstream_failures_become_friendly_json_errors(monkeypatch, upstream_status, http_status):
     def boom(req):
@@ -159,6 +159,18 @@ def test_suggest_without_a_query_is_empty(monkeypatch):
     assert Client().get("/api/geocode/suggest").json() == {"results": []}
 
 
+def test_suggest_rejected_query_is_an_empty_list_not_a_route_error(monkeypatch):
+    def boom(q):
+        raise UpstreamError(400, "bad query")
+
+    monkeypatch.setattr(views, "suggest", boom)
+
+    response = Client().get("/api/geocode/suggest", {"q": "%%%"})
+
+    assert response.status_code == 200
+    assert response.json() == {"results": []}
+
+
 def test_suggest_upstream_failure_is_a_friendly_error(monkeypatch):
     def boom(q):
         raise UpstreamError(429, "x")
@@ -169,3 +181,28 @@ def test_suggest_upstream_failure_is_a_friendly_error(monkeypatch):
 
     assert response.status_code == 503
     assert set(response.json()) == {"error"}
+
+
+def test_a_missing_api_key_is_reported_as_a_server_configuration_error(monkeypatch):
+    def boom(req):
+        raise NotConfigured("The routing service is not configured.")
+
+    monkeypatch.setattr(views, "analyze", boom)
+
+    response = post(payload())
+
+    assert response.status_code == 500
+    assert "not configured" in response.json()["error"]
+
+
+def test_analyze_is_rate_limited_per_client(monkeypatch):
+    from django.core.cache import cache
+
+    cache.clear()
+    monkeypatch.setattr(views, "analyze", lambda req: {"ok": True})
+
+    statuses = [post(payload()).status_code for _ in range(13)]
+
+    assert statuses[:12] == [200] * 12
+    assert statuses[12] == 429
+    cache.clear()

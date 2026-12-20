@@ -43,7 +43,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     response = await fetch(`${BASE}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init.headers },
+      // Only requests with a body declare a content type; on a GET it would force a CORS preflight.
+      headers: { ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;

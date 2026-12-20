@@ -84,6 +84,7 @@ def get_routes(
         raise UpstreamError(404, "No truck route was found between those places.")
 
     routes = _distinct(found, [])
+    warnings: list[str] = []
     if len(routes) < TARGET_ROUTES:
         fastest = min(route.duration_s for route in routes)
         for via in _via_points(routes[0]):
@@ -96,11 +97,14 @@ def get_routes(
             except UpstreamError as error:
                 if error.status in (400, 404):
                     continue  # this via point is not routable; try the other side
-                raise
+                if error.status == 429 or not routes:
+                    raise
+                # The routes already found are still useful; say the search was cut short.
+                warnings.append("Could not look for more route options right now.")
+                break
             plausible = [r for r in detours if r.duration_s <= fastest * MAX_FALLBACK_DETOUR]
             _distinct(plausible, routes)
 
-    warnings = []
     if len(routes) < TARGET_ROUTES:
         noun = "route was" if len(routes) == 1 else "routes were"
         warnings.append(f"Only {len(routes)} distinct {noun} found for this trip.")

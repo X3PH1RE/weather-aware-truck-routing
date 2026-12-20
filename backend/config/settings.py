@@ -49,6 +49,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
+    # Every analysis spends third-party quota, so limit callers per IP.
+    "DEFAULT_THROTTLE_RATES": {"analyze": "12/min", "suggest": "90/min"},
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
 STATIC_URL = "static/"

@@ -178,6 +178,19 @@ def test_non_200_becomes_upstream_error_with_status(monkeypatch, status):
     assert "test-key" not in error.value.message
 
 
+def test_unreadable_body_becomes_a_502_upstream_error(monkeypatch):
+    class Garbled(FakeResponse):
+        def json(self):
+            raise ValueError("not json")
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Garbled(200))
+
+    with pytest.raises(UpstreamError) as error:
+        tomtom_client._get("https://example.test/x", {})
+
+    assert error.value.status == 502
+
+
 def test_network_failure_becomes_503_without_leaking_the_key(monkeypatch):
     def boom(*args, **kwargs):
         raise requests.ConnectionError("failed for https://x/?key=test-key")

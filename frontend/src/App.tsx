@@ -64,7 +64,10 @@ export function App() {
             visible={heatVisible}
             onHourChange={timeline.setHour}
             onTogglePlay={timeline.togglePlay}
-            onToggleVisible={() => setHeatVisible((v) => !v)}
+            onToggleVisible={() => {
+              if (heatVisible && timeline.playing) timeline.togglePlay();
+              setHeatVisible(!heatVisible);
+            }}
           />
         )}
       </main>
