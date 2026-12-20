@@ -59,3 +59,22 @@
   font-size: 1rem;
   font-weight: 600;
 }
+
+@media (max-width: 899px) {
+  .heat {
+    left: 8px;
+    right: 8px;
+    bottom: 26px;
+    padding: 8px 10px;
+  }
+  .heat__row {
+    margin-top: 4px;
+  }
+  .heat__play {
+    padding: 4px 10px;
+  }
+  .heat__time {
+    margin-top: 2px;
+    font-size: 0.9375rem;
+  }
+}

@@ -78,3 +78,18 @@ test("an upstream failure is explained and can be retried", async ({ page }) => 
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("button", { name: /^Route [ABC]/ })).toHaveCount(3);
 });
+
+test("on a phone the map sits between the form and the results", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?demo=storm");
+  await expect(page.getByRole("button", { name: /^Route [ABC]/ })).toHaveCount(3);
+
+  const top = (selector: string) =>
+    page.locator(selector).evaluate((node) => node.getBoundingClientRect().top + window.scrollY);
+  const [form, map, results] = [await top(".search"), await top(".stage"), await top(".panel__results")];
+  expect(form).toBeLessThan(map);
+  expect(map).toBeLessThan(results);
+
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+});
