@@ -11,9 +11,19 @@ import "./App.css";
 const MapView = lazy(() => import("./components/MapView").then((module) => ({ default: module.MapView })));
 
 export function App() {
-  const { state, run, retry } = useAnalysis();
+  const { state, run, retry, showSaved } = useAnalysis();
+  const demo = new URLSearchParams(window.location.search).get("demo") === "storm";
+  const [demoError, setDemoError] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [heatVisible, setHeatVisible] = useState(true);
+
+  useEffect(() => {
+    if (!demo) return;
+    fetch("/demo/storm.json")
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("demo missing"))))
+      .then((saved) => showSaved(saved))
+      .catch(() => setDemoError(true));
+  }, [demo, showSaved]);
 
   const data = state.status === "success" ? state.data : null;
   const timeline = useTimeline(data?.heatmap.hours ?? 49, 700);
@@ -34,6 +44,15 @@ export function App() {
           <h1>Weather-aware truck routing</h1>
           <p>Compare three routes by weather risk, load and travel time.</p>
         </header>
+
+        {demo && (
+          <p className="panel__demo" role="note">
+            {demoError
+              ? "The storm demo could not be loaded."
+              : "Demo: a simulated winter storm on real routes, Chicago to Denver at 42,000 lb. This is not live weather."}{" "}
+            <a href={window.location.pathname}>Exit demo</a>
+          </p>
+        )}
 
         <SearchForm onSubmit={handleSubmit} busy={state.status === "loading"} />
 

@@ -126,4 +126,17 @@ describe("App", () => {
 
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
+
+  it("shows the saved storm demo, labelled as simulated, without calling the API", async () => {
+    window.history.pushState({}, "", "/?demo=storm");
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => makeResponse() }) as Response));
+    render(<App />);
+
+    expect(await screen.findAllByRole("button", { name: /^Route [ABC]/ })).toHaveLength(3);
+    expect(screen.getByRole("note")).toHaveTextContent(/not live weather/i);
+    expect(analyzeMock).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+    window.history.pushState({}, "", "/");
+  });
 });

@@ -62,6 +62,10 @@ npm ci
 npm run dev                                         # http://localhost:5173, /api is proxied to :8000
 ```
 
+## Storm demo
+
+Live weather is usually calm, so the app ships a saved demo: open `http://localhost:5173/?demo=storm`. It shows real Chicago to Denver routes with a simulated winter storm crossing the Plains, so every risk level and the moving heatmap are visible. It is labelled as simulated on screen. To rebuild it (needs a TomTom key), run `python scripts/make_demo.py` from `backend/`.
+
 ## Tests
 
 ```bash
@@ -73,7 +77,7 @@ The backend suite never calls a real provider. It runs on recorded fixtures, so 
 
 ## Deploy
 
-- **API on Render:** create a Blueprint from `render.yaml`. Set `TOMTOM_API_KEY`, `ALLOWED_HOSTS` (the Render hostname) and `ALLOWED_ORIGINS` (the Vercel URL, no trailing slash).
+- **API on Render:** create a Blueprint from `render.yaml`. Set `TOMTOM_API_KEY`, `ALLOWED_HOSTS` (the Render hostname) and `ALLOWED_ORIGINS` (the Vercel URL, no trailing slash). `NUM_PROXIES=1` is already in the blueprint so per-IP rate limits (12 analyses and 90 searches per minute) see the real client address.
 - **Frontend on Vercel:** set the project root to `frontend` and add `VITE_API_URL` with the Render URL.
 
 ## Known limits
