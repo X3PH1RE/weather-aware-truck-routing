@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { AnalyzeResponse, Route } from "../api/types";
 import { routeLetter } from "../lib/route";
-import { INITIAL_VIEW, MAP_STYLE_URL, fitPadding, prefersReducedMotion } from "../map/config";
+import { INITIAL_VIEW, fitPadding, prefersReducedMotion } from "../map/config";
 import {
   LAYER,
   SOURCE,
@@ -17,6 +17,7 @@ import {
   segmentsToGeoJSON,
 } from "../map/layers";
 import { buildCheckpointPopup } from "../map/popup";
+import { loadStyle } from "../map/style";
 import { createFrameScheduler } from "../map/frameScheduler";
 import { addRouteLayers, clearData, setData, setHeatHour, setHeatVisible } from "../map/setup";
 import "./MapView.css";
@@ -67,52 +68,61 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
   useEffect(() => {
     if (!container.current) return;
     let loaded = false;
-    const map = new MapLibreMap({
-      container: container.current,
-      style: MAP_STYLE_URL,
-      center: INITIAL_VIEW.center,
-      zoom: INITIAL_VIEW.zoom,
-      attributionControl: { compact: true },
-    });
-    mapRef.current = map;
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    let cancelled = false;
+    let map: MapLibreMap | null = null;
 
-    map.on("load", () => {
-      loaded = true;
-      addRouteLayers(map);
+    // The style is usually already downloaded: main.tsx starts it before this code loads.
+    void loadStyle().then((style) => {
+      if (cancelled || !container.current) return;
+      const created = new MapLibreMap({
+        container: container.current,
+        style,
+        center: INITIAL_VIEW.center,
+        zoom: INITIAL_VIEW.zoom,
+        attributionControl: { compact: true },
+      });
+      map = created;
+      mapRef.current = created;
+      created.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
-      map.on("click", LAYER.routes, (event) => {
-        const id = (event.features?.[0] as MapGeoJSONFeature | undefined)?.properties?.id;
-        if (typeof id === "string") onSelectRef.current(id);
+      created.on("load", () => {
+        loaded = true;
+        addRouteLayers(created);
+
+        created.on("click", LAYER.routes, (event) => {
+          const id = (event.features?.[0] as MapGeoJSONFeature | undefined)?.properties?.id;
+          if (typeof id === "string") onSelectRef.current(id);
+        });
+        created.on("click", LAYER.checkpoints, (event) => {
+          const feature = event.features?.[0] as MapGeoJSONFeature | undefined;
+          const route = routeRef.current;
+          const checkpoint = route?.checkpoints[Number(feature?.properties?.index)];
+          if (!feature || !checkpoint) return;
+          popup.current?.remove();
+          popup.current = new Popup({ maxWidth: "280px", offset: 12 })
+            .setLngLat([checkpoint.lng, checkpoint.lat])
+            .setDOMContent(buildCheckpointPopup(checkpoint, routeLetter(routeIndexRef.current)))
+            .addTo(created);
+        });
+        for (const layer of [LAYER.routes, LAYER.checkpoints]) {
+          created.on("mouseenter", layer, () => (created.getCanvas().style.cursor = "pointer"));
+          created.on("mouseleave", layer, () => (created.getCanvas().style.cursor = ""));
+        }
+        setReady(true);
       });
-      map.on("click", LAYER.checkpoints, (event) => {
-        const feature = event.features?.[0] as MapGeoJSONFeature | undefined;
-        const route = routeRef.current;
-        const checkpoint = route?.checkpoints[Number(feature?.properties?.index)];
-        if (!feature || !checkpoint) return;
-        popup.current?.remove();
-        popup.current = new Popup({ maxWidth: "280px", offset: 12 })
-          .setLngLat([checkpoint.lng, checkpoint.lat])
-          .setDOMContent(buildCheckpointPopup(checkpoint, routeLetter(routeIndexRef.current)))
-          .addTo(map);
+      created.on("error", (event) => {
+        // A failed tile or glyph names its source; only a style that cannot load is fatal.
+        const sourceId = (event as { sourceId?: string }).sourceId;
+        if (!loaded && !sourceId) setFailed(true);
       });
-      for (const layer of [LAYER.routes, LAYER.checkpoints]) {
-        map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
-        map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
-      }
-      setReady(true);
-    });
-    map.on("error", (event) => {
-      // A failed tile or glyph names its source; only a style that cannot load is fatal.
-      const sourceId = (event as { sourceId?: string }).sourceId;
-      if (!loaded && !sourceId) setFailed(true);
     });
 
     return () => {
+      cancelled = true;
       popup.current?.remove();
       markers.current.forEach((m) => m.remove());
       markers.current = [];
-      map.remove();
+      map?.remove();
       mapRef.current = null;
       setReady(false);
     };
