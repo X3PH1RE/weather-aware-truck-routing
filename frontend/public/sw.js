@@ -1,5 +1,5 @@
 /* Caches basemap files so return visits paint from disk. Only the tile host is touched. */
-const CACHE = "basemap-v1";
+const CACHE = "basemap-v2";
 const HOST = "tiles.openfreemap.org";
 const MAX_ENTRIES = 800;
 
@@ -21,28 +21,31 @@ async function trim(cache) {
 }
 
 // Tiles, fonts and sprites have versioned URLs, so a cached copy never goes stale.
-async function cacheFirst(request) {
+// The response goes back at once; saving the copy happens in the background so a large tile
+// is never held up waiting for the cache write.
+async function cacheFirst(event) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  const hit = await cache.match(event.request);
   if (hit) return hit;
-  const response = await fetch(request);
+  const response = await fetch(event.request);
   if (response.ok) {
-    await cache.put(request, response.clone());
-    void trim(cache);
+    const copy = response.clone();
+    event.waitUntil(cache.put(event.request, copy).then(() => trim(cache)));
   }
   return response;
 }
 
 // The style document keeps one URL, so show the cached copy and refresh it in the background.
-async function staleWhileRevalidate(request) {
+async function staleWhileRevalidate(event) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
-  const refresh = fetch(request)
+  const hit = await cache.match(event.request);
+  const refresh = fetch(event.request)
     .then((response) => {
-      if (response.ok) void cache.put(request, response.clone());
+      if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
       return response;
     })
     .catch(() => hit);
+  if (hit) event.waitUntil(refresh);
   return hit ?? refresh;
 }
 
@@ -52,5 +55,5 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.hostname !== HOST) return;
   const unversioned = url.pathname.startsWith("/styles/") || url.pathname === "/planet";
-  event.respondWith(unversioned ? staleWhileRevalidate(request) : cacheFirst(request));
+  event.respondWith(unversioned ? staleWhileRevalidate(event) : cacheFirst(event));
 });

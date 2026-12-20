@@ -55,6 +55,7 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
   const fitted = useRef<AnalyzeResponse | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [painting, setPainting] = useState(true);
 
   // Handlers read the latest props through refs so the map is created only once.
   const onSelectRef = useRef(onSelect);
@@ -112,6 +113,9 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
         }
         setReady(true);
       });
+      // `idle` fires once the visible tiles have all been drawn.
+      created.on("idle", () => setPainting(false));
+      created.on("dataloading", () => setPainting(true));
       created.on("error", (event) => {
         // A failed tile or glyph names its source; only a style that cannot load is fatal.
         const sourceId = (event as { sourceId?: string }).sourceId;
@@ -190,6 +194,11 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
   return (
     <div className="map">
       <div className="map__canvas" ref={container} />
+      {painting && !failed && (
+        <p className="map__status" role="status">
+          Loading map details
+        </p>
+      )}
       {failed && (
         <p className="map__error" role="alert">
           The map could not load. Check your connection and reload the page.
