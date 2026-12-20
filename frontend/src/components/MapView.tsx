@@ -196,6 +196,7 @@ export function MapView({ data, selectedId, onSelect, heat }: Props) {
       <div className="map__canvas" ref={container} />
       {painting && !failed && (
         <p className="map__status" role="status">
+          <span className="map__spinner" aria-hidden="true" />
           Loading map details
         </p>
       )}
