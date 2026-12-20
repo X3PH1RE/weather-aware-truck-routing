@@ -30,3 +30,6 @@ staticfiles/
 # Browser tool output
 .playwright-mcp/
 scratch-*.png
+
+test-results/
+playwright-report/

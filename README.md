@@ -70,10 +70,10 @@ Live weather is usually calm, so the app ships a saved demo: open `http://localh
 
 ```bash
 cd backend && ruff check . && pytest
-cd frontend && npm test && npm run build
+cd frontend && npm test && npm run build && npm run e2e
 ```
 
-The backend suite never calls a real provider. It runs on recorded fixtures, so it passes without an API key. CI runs both suites on every pull request.
+The backend suite never calls a real provider. It runs on recorded fixtures, so it passes without an API key. The end-to-end test drives the real UI in a browser with the API mocked (`npm run e2e`; it needs Chrome locally). CI runs all of it on every pull request.
 
 ## Deploy
 
