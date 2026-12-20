@@ -112,3 +112,19 @@
   padding-left: 18px;
   font-size: 0.875rem;
 }
+
+.map__status {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 2px 8px rgba(24, 35, 45, 0.2);
+  color: var(--asphalt);
+  font-size: 0.875rem;
+  font-weight: 600;
+  pointer-events: none;
+}
