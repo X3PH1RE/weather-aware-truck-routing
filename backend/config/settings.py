@@ -18,6 +18,8 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key")
 ALLOWED_HOSTS = _csv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 
 TOMTOM_API_KEY = os.environ.get("TOMTOM_API_KEY", "")
+# Names this app to MET Norway's backup forecast service, which asks clients to identify themselves.
+WEATHER_USER_AGENT = os.environ.get("WEATHER_USER_AGENT", "weather-aware-truck-routing")
 
 INSTALLED_APPS = [
     "django.contrib.staticfiles",

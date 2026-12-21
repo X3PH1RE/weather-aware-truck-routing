@@ -26,6 +26,8 @@ TomTom returns up to three alternatives. Routes sharing more than 90% of their r
 ## Weather data
 
 - Open-Meteo, batched: points are snapped to a 0.05 degree grid, sent in chunks of 100 with four workers, and cached for 30 minutes. A cross-country trip needs a handful of requests.
+- **Backup source.** Open-Meteo's free service limits each caller by address, and a shared host can run out of allowance. When a request is refused after one retry, those locations are fetched from MET Norway instead (no key, one request per location, so slower). MET Norway reports liquid water, so precipitation at or below 1 degree C is treated as snow at a 10:1 ratio. The driver is told when the backup was used. If neither source answers, the stretch is unknown, never Low.
+- The heatmap corridor is sampled at the checkpoint spacing (at most 25 miles), so its points share forecasts with checkpoints and add almost no requests.
 - The forecast at a checkpoint is the hour nearest the ETA, accepted only within 30 minutes of a data point.
 - Open-Meteo reports rain and showers in mm and snowfall in cm. They are converted to inches per hour before the rules apply.
 

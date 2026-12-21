@@ -110,7 +110,8 @@ def _get_with_retry(params: dict) -> list | dict:
 
 def _fetch_chunk(
     chunk: list[LatLng], start: date, end: date, failures: list[int]
-) -> list[HourlySeries | None]:
+) -> tuple[list[HourlySeries | None], bool]:
+    """The forecasts for a chunk, and whether the request itself failed (not just missing data)."""
     params = {
         "latitude": ",".join(str(lat) for lat, _ in chunk),
         "longitude": ",".join(str(lng) for _, lng in chunk),
@@ -125,9 +126,9 @@ def _fetch_chunk(
     except UpstreamError as error:
         logger.warning("Open-Meteo chunk failed with status %s: %s", error.status, error.message)
         failures.append(error.status)
-        return [None] * len(chunk)
+        return [None] * len(chunk), True
     items = data if isinstance(data, list) else [data]
-    return [_parse(items[i]) if i < len(items) else None for i in range(len(chunk))]
+    return [_parse(items[i]) if i < len(items) else None for i in range(len(chunk))], False
 
 
 def fetch_hourly(
@@ -136,10 +137,13 @@ def fetch_hourly(
     end: datetime,
     now: datetime | None = None,
     failures: list[int] | None = None,
+    backup_used: list[int] | None = None,
 ) -> dict[LatLng, HourlySeries | None]:
     """Forecast for each distinct snapped point covering [start, end]. `None` means unknown.
 
-    If `failures` is given, the upstream status of every failed request is appended to it.
+    If `failures` is given, the upstream status of every request that failed and could not be
+    covered by the backup source is appended to it. If `backup_used` is given, the number of
+    locations that came from the backup source is appended to it.
     """
     now = now or datetime.now(UTC)
     snapped = list(dict.fromkeys(snap(lat, lng) for lat, lng in points))
@@ -167,13 +171,27 @@ def fetch_hourly(
         fetched = pool.map(
             lambda chunk: _fetch_chunk(chunk, start_date, end_date, failed_statuses), chunks
         )
-        for chunk, series_list in zip(chunks, fetched, strict=True):
-            for point, series in zip(chunk, series_list, strict=True):
-                result[point] = series
-                if series is not None:
-                    cache.set(cache_key(point), series, CACHE_TTL_S)
-    if failures is not None:
-        failures.extend(failed_statuses)
+        outcomes = list(fetched)
+    to_backup: list[LatLng] = []
+    for chunk, (series_list, request_failed) in zip(chunks, outcomes, strict=True):
+        for point, series in zip(chunk, series_list, strict=True):
+            result[point] = series
+            if series is not None:
+                cache.set(cache_key(point), series, CACHE_TTL_S)
+            elif request_failed:
+                to_backup.append(point)
+
+    served = 0
+    if to_backup:
+        from . import backup_weather  # imported here: it needs this module's types
+
+        for point, series in backup_weather.fetch_many(to_backup).items():
+            result[point] = series
+            served += series is not None
+    if backup_used is not None and served:
+        backup_used.append(served)
+    if failures is not None and failed_statuses and served < len(to_backup):
+        failures.extend(failed_statuses)  # some locations have no forecast from either source
     return result
 
 

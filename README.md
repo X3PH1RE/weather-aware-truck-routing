@@ -5,7 +5,7 @@ A truck driver enters an origin, a destination, a departure time and a load weig
 Live app: https://spotter-eight-steel.vercel.app
 Storm demo (simulated weather, labelled on screen): https://spotter-eight-steel.vercel.app/?demo=storm
 
-The API runs on Render's free tier, so the first request after a quiet period can take a while. A long trip takes about 10 seconds to analyze.
+The API runs on Render's free tier, so the first request after a quiet period can take a while. A long trip takes 10 to 25 seconds to analyze.
 
 ## How it works
 
@@ -62,6 +62,8 @@ frontend/e2e/  Playwright smoke tests (API mocked)
 
 Why things are built this way, including the ranking tweak and the map startup work, is written down in [docs/decisions.md](docs/decisions.md).
 
+Weather comes from Open-Meteo. If it refuses a request, the same locations are fetched from MET Norway, with snowfall estimated from temperature, and the app says so. Set `WEATHER_USER_AGENT` to name your deployment to MET Norway (optional).
+
 ## Run it locally
 
 Needs Python 3.12+ and Node 22+, and a free TomTom API key (Routing and Search).
@@ -109,4 +111,4 @@ The backend suite never calls a real provider. It runs on recorded fixtures, so 
 
 ## Attributions
 
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Routing and search by TomTom. Map data from OpenStreetMap contributors, served by OpenFreeMap.
+Weather data by [Open-Meteo.com](https://open-meteo.com/) and, as a backup source, [MET Norway](https://api.met.no/) (both CC BY 4.0). Routing and search by TomTom. Map data from OpenStreetMap contributors, served by OpenFreeMap.

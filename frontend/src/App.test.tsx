@@ -110,6 +110,7 @@ describe("App", () => {
     render(<App />);
 
     expect(screen.getByText(/open-meteo/i)).toBeInTheDocument();
+    expect(screen.getByText(/met norway/i)).toBeInTheDocument();
     expect(screen.getByText(/tomtom/i)).toBeInTheDocument();
     expect(screen.getByText(/openstreetmap/i)).toBeInTheDocument();
   });

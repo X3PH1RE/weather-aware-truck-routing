@@ -46,7 +46,7 @@ class Env:
         monkeypatch.setattr(analysis, "get_routes", lambda *a, **k: (self.routes, self.warnings))
         monkeypatch.setattr(analysis, "fetch_hourly", self.fetch)
 
-    def fetch(self, points, start, end, now=None, failures=None):
+    def fetch(self, points, start, end, now=None, failures=None, backup_used=None):
         self.weather_calls.append((points, start, end))
         return {
             snap(*p): hourly(self.stormy_wind if p[1] < 0.25 else self.calm_wind, self.hours)
@@ -149,7 +149,7 @@ def test_a_route_with_no_weather_at_all_is_not_recommended_over_a_known_one(monk
     real_fetch = env.fetch
     blind = {snap(40 + i * 0.05, 0.5) for i in range(41)}
 
-    def fetch(points, start, end, now=None, failures=None):
+    def fetch(points, start, end, now=None, failures=None, backup_used=None):
         result = real_fetch(points, start, end)
         return {p: (None if p in blind else s) for p, s in result.items()}
 
@@ -244,7 +244,7 @@ def test_no_delay_warning_when_one_route_is_clear(monkeypatch):
 def test_a_failed_forecast_is_explained_once_with_its_cause(monkeypatch):
     env = Env(monkeypatch)
 
-    def fetch(points, start, end, now=None, failures=None):
+    def fetch(points, start, end, now=None, failures=None, backup_used=None):
         if failures is not None:
             failures.append(429)
         return dict.fromkeys(snap(*p) for p in points)
@@ -264,7 +264,7 @@ def test_a_failed_forecast_is_explained_once_with_its_cause(monkeypatch):
 def test_an_unreachable_forecast_is_described_differently_from_a_busy_one(monkeypatch):
     Env(monkeypatch)
 
-    def fetch(points, start, end, now=None, failures=None):
+    def fetch(points, start, end, now=None, failures=None, backup_used=None):
         if failures is not None:
             failures.append(503)
         return dict.fromkeys(snap(*p) for p in points)
