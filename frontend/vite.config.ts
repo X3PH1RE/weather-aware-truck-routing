@@ -4,6 +4,10 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // Vitest gets its own cache. Sharing node_modules/.vite with a running dev server let the two
+  // overwrite each other's pre-bundled dependencies, which showed up as the first test run after
+  // an edit failing with "Invalid Chai property: toBeInTheDocument".
+  cacheDir: process.env.VITEST ? "node_modules/.vitest-deps" : "node_modules/.vite",
   server: {
     proxy: { "/api": "http://localhost:8000" },
   },
