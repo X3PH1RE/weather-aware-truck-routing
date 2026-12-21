@@ -117,8 +117,10 @@ def analyze(req: AnalyzeRequest) -> dict:
         hours=1
     )
     weather_failures: list[int] = []
+    backup_used: list[int] = []
     series: dict[LatLng, HourlySeries | None] = fetch_hourly(
-        checkpoint_points + corridor, req.departure, window_end, failures=weather_failures
+        checkpoint_points + corridor, req.departure, window_end, failures=weather_failures,
+        backup_used=backup_used,
     )
 
     summaries, routes_json = [], []
@@ -156,6 +158,11 @@ def analyze(req: AnalyzeRequest) -> dict:
             }
         )
 
+    if backup_used:
+        warnings.append(
+            "The main weather service is busy, so some forecasts come from MET Norway instead. "
+            "Snowfall there is estimated from temperature."
+        )
     if unknown_total and weather_failures:
         warnings.append(_weather_failure_warning(weather_failures, unknown_total, checkpoint_total))
     else:

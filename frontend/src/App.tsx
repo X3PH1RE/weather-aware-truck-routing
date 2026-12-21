@@ -61,8 +61,8 @@ export function App() {
         </section>
 
         <footer className="panel__footer">
-          Weather data by Open-Meteo.com (CC BY 4.0). Routing by TomTom. Map data from OpenStreetMap
-          contributors, served by OpenFreeMap.
+          Weather data by Open-Meteo.com and, as a backup, MET Norway (both CC BY 4.0). Routing by TomTom.
+          Map data from OpenStreetMap contributors, served by OpenFreeMap.
         </footer>
       </aside>
 

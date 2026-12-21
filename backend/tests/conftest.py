@@ -16,3 +16,11 @@ def _no_retry_pause(monkeypatch):
     from routing import weather_client
 
     monkeypatch.setattr(weather_client, "RETRY_DELAY_S", 0)
+
+
+@pytest.fixture(autouse=True)
+def _no_backup_network(monkeypatch):
+    """Tests never reach MET Norway unless they swap this out on purpose."""
+    from routing import backup_weather
+
+    monkeypatch.setattr(backup_weather, "_fetch_point", lambda point: None)
