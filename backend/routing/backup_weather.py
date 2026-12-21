@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 API_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
 TIMEOUT_S = 15
-WORKERS = 10
+WORKERS = 20  # MET Norway allows up to 20 requests a second; each takes one to three seconds
 CACHE_TTL_S = 30 * 60
 MPH_PER_MPS = 2.23694
 SNOW_BELOW_C = 1.0  # precipitation at or below this air temperature falls as snow

@@ -5,7 +5,7 @@ A truck driver enters an origin, a destination, a departure time and a load weig
 Live app: https://spotter-eight-steel.vercel.app
 Storm demo (simulated weather, labelled on screen): https://spotter-eight-steel.vercel.app/?demo=storm
 
-The API runs on Render's free tier, so the first request after a quiet period can take a while. A long trip takes 10 to 25 seconds to analyze.
+The API runs on Render's free tier, so the first request after a quiet period can take a while. A long trip takes 10 to 30 seconds to analyze, and up to a minute if the weather service is busy and the backup source is needed.
 
 ## How it works
 

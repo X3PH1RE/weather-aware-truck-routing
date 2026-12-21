@@ -23,7 +23,7 @@ export function Results({ state, selectedId, onSelect, onRetry }: Props) {
     case "loading":
       return (
         <div className="results__loading" role="status">
-          <p>Analyzing routes. Long trips can take 10 to 25 seconds.</p>
+          <p>Analyzing routes. Long trips can take up to a minute.</p>
           <div className="results__bar" aria-hidden="true" />
         </div>
       );
