@@ -274,3 +274,16 @@ def test_an_unreachable_forecast_is_described_differently_from_a_busy_one(monkey
     warnings = analyze(request())["warnings"]
 
     assert any("could not be reached" in w for w in warnings)
+
+
+def test_the_heatmap_corridor_reuses_checkpoint_locations_to_save_weather_requests(monkeypatch):
+    env = Env(monkeypatch)
+
+    result = analyze(request(interval=25))
+
+    points, _, _ = env.weather_calls[0]
+    wanted = {snap(*p) for p in points}
+    checkpoints = {
+        snap(c["lat"], c["lng"]) for route in result["routes"] for c in route["checkpoints"]
+    }
+    assert len(wanted) <= len(checkpoints) + 3 * len(result["routes"])

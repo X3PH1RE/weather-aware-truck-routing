@@ -329,3 +329,19 @@ def test_a_bad_request_is_not_retried(monkeypatch, no_sleep):
     assert api.calls == 1
     assert no_sleep == []
     assert failures == [400]
+
+
+def test_the_limit_reason_is_kept_for_the_logs(monkeypatch):
+    class Limited:
+        status_code = 429
+
+        def json(self):
+            return {"error": True, "reason": "Hourly API request limit exceeded."}
+
+    monkeypatch.setattr(weather_client.requests, "get", lambda *a, **k: Limited())
+
+    with pytest.raises(UpstreamError) as error:
+        weather_client._get({})
+
+    assert error.value.status == 429
+    assert "Hourly API request limit exceeded." in error.value.message

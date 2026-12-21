@@ -11,7 +11,9 @@ from .sampling import Checkpoint, LatLng, RoutePath, build_checkpoints
 from .tomtom_client import Place, RawRoute
 from .weather_client import HourlySeries, fetch_hourly, snap, weather_at
 
-CORRIDOR_STEP_MILES = 20.0  # the forecast grid is about 10 km, so finer sampling adds only requests
+# The heatmap reuses the checkpoint locations, so it adds almost no weather requests. The weather
+# service limits requests per caller, and every extra location counts against that limit.
+MAX_CORRIDOR_STEP_MILES = 25.0
 GEOMETRY_MAX_POINTS = 1500
 MIN_GEOMETRY_STEP_MILES = 0.1
 
@@ -103,10 +105,11 @@ def analyze(req: AnalyzeRequest) -> dict:
         checkpoints = build_checkpoints(raw.points, raw.profile, req.departure, req.interval_miles)
         built.append(_BuiltRoute(raw, RoutePath(raw.points), checkpoints))
 
+    corridor_step = min(float(req.interval_miles), MAX_CORRIDOR_STEP_MILES)
     corridor = [
         point
         for route in built
-        for point in route.path.slice(0, route.path.length, CORRIDOR_STEP_MILES)
+        for point in route.path.slice(0, route.path.length, corridor_step)
     ]
     checkpoint_points = [(c.lat, c.lng) for route in built for c in route.checkpoints]
     last_eta = max(c.eta for route in built for c in route.checkpoints)
