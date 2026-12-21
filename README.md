@@ -42,7 +42,22 @@ backend/   Django 5 + DRF, stateless (no database), in-memory cache
   routing/analysis.py      one call that builds the whole response
 ```
 
-API: `POST /api/routes/analyze`, `GET /api/geocode/suggest?q=`, `GET /api/health`. Upstream errors are mapped to plain messages. Upstream text and API keys are never passed to the browser.
+API: `POST /api/routes/analyze`, `GET /api/geocode/suggest?q=`, `GET /api/health`. Full request and response shapes are in [docs/api.md](docs/api.md). Upstream errors are mapped to plain messages, and upstream text and API keys are never passed to the browser.
+
+The browser side is split the same way:
+
+```
+frontend/src/
+  api/         typed client and response types
+  lib/         pure helpers: risk levels, formatting, validation, route maths
+  components/  form, route cards, results states, heatmap control, map shell
+  map/         MapLibre code: style loading, layers, and three hooks
+               (useMapInstance, useRouteOverlay, useHeatLayer)
+  useAnalysis.ts, useTimeline.ts   state for the analysis and the forecast clock
+frontend/e2e/  Playwright smoke tests (API mocked)
+```
+
+Why things are built this way, including the ranking tweak and the map startup work, is written down in [docs/decisions.md](docs/decisions.md).
 
 ## Run it locally
 
