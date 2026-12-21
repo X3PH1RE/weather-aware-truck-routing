@@ -11,7 +11,7 @@ from .sampling import Checkpoint, LatLng, RoutePath, build_checkpoints
 from .tomtom_client import Place, RawRoute
 from .weather_client import HourlySeries, fetch_hourly, snap, weather_at
 
-CORRIDOR_STEP_MILES = 10.0
+CORRIDOR_STEP_MILES = 20.0  # the forecast grid is about 10 km, so finer sampling adds only requests
 GEOMETRY_MAX_POINTS = 1500
 MIN_GEOMETRY_STEP_MILES = 0.1
 
@@ -80,6 +80,18 @@ def _summary_json(summary: RouteSummary) -> dict:
     }
 
 
+def _weather_failure_warning(statuses: list[int], unknown: int, total: int) -> str:
+    """One plain message saying why the forecast is missing, instead of one line per route."""
+    if 429 in statuses:
+        cause = "The weather service is limiting requests right now"
+    else:
+        cause = "The weather service could not be reached"
+    return (
+        f"{cause}, so {unknown} of {total} checkpoints have no forecast and are shown as "
+        "unknown, not as safe. Try again in a minute."
+    )
+
+
 def analyze(req: AnalyzeRequest) -> dict:
     origin = (req.origin.lat, req.origin.lng)
     destination = (req.destination.lat, req.destination.lng)
@@ -101,11 +113,14 @@ def analyze(req: AnalyzeRequest) -> dict:
     window_end = max(last_eta, req.departure + timedelta(hours=HEATMAP_HOURS - 1)) + timedelta(
         hours=1
     )
+    weather_failures: list[int] = []
     series: dict[LatLng, HourlySeries | None] = fetch_hourly(
-        checkpoint_points + corridor, req.departure, window_end
+        checkpoint_points + corridor, req.departure, window_end, failures=weather_failures
     )
 
     summaries, routes_json = [], []
+    unknown_by_route: list[str] = []
+    unknown_total = checkpoint_total = 0
     for route in built:
         weathers = [weather_at(series.get(snap(c.lat, c.lng)), c.eta) for c in route.checkpoints]
         assessments = [assess(w, req.load_lbs) if w else None for w in weathers]
@@ -114,8 +129,10 @@ def analyze(req: AnalyzeRequest) -> dict:
         summaries.append(summary)
 
         unknown_count = sum(level is None for level in levels)
+        unknown_total += unknown_count
+        checkpoint_total += len(levels)
         if unknown_count:
-            warnings.append(
+            unknown_by_route.append(
                 f"Weather is unavailable for {unknown_count} of {len(levels)} checkpoints on "
                 f"{route.raw.id}; those stretches are shown as unknown, not as safe."
             )
@@ -135,6 +152,11 @@ def analyze(req: AnalyzeRequest) -> dict:
                 "summary": _summary_json(summary),
             }
         )
+
+    if unknown_total and weather_failures:
+        warnings.append(_weather_failure_warning(weather_failures, unknown_total, checkpoint_total))
+    else:
+        warnings.extend(unknown_by_route)
 
     winner, reason = rank_routes(summaries)
     if all(summary.miles_by_level[Level.NO_TRAVEL] > 0 for summary in summaries):

@@ -8,3 +8,11 @@ def _clear_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_retry_pause(monkeypatch):
+    """Tests must not wait out the pause before a retry."""
+    from routing import weather_client
+
+    monkeypatch.setattr(weather_client, "RETRY_DELAY_S", 0)
