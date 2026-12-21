@@ -2,7 +2,10 @@
 
 A truck driver enters an origin, a destination, a departure time and a load weight. The app returns three route options, checks the weather at the truck's estimated arrival at each checkpoint, scores the risk, and recommends the safest route. A heatmap with a 0 to 48 hour forecast slider shows how conditions along the corridor change.
 
-Live app: _add the Vercel URL after deploying_
+Live app: https://spotter-eight-steel.vercel.app
+Storm demo (simulated weather, labelled on screen): https://spotter-eight-steel.vercel.app/?demo=storm
+
+The API runs on Render's free tier, so the first request after a quiet period can take a while. A long trip takes about 10 seconds to analyze.
 
 ## How it works
 
