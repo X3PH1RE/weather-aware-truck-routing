@@ -267,3 +267,65 @@ def test_an_unreadable_body_is_an_upstream_error_not_a_crash(monkeypatch):
         weather_client._get({})
 
     assert error.value.status == 502
+
+
+# ---- retry and failure reporting --------------------------------------------
+
+
+class FlakyApi:
+    """Fails with `status` for the first `failures` calls, then answers normally."""
+
+    def __init__(self, status, failures):
+        self.status, self.remaining, self.calls = status, failures, 0
+
+    def __call__(self, params):
+        self.calls += 1
+        if self.remaining > 0:
+            self.remaining -= 1
+            raise UpstreamError(self.status, "busy")
+        return [location() for _ in params["latitude"].split(",")]
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    pauses = []
+    monkeypatch.setattr(weather_client, "RETRY_DELAY_S", 1.5)
+    monkeypatch.setattr(weather_client.time, "sleep", pauses.append)
+    return pauses
+
+
+def test_a_busy_service_is_retried_once_after_a_pause(monkeypatch, no_sleep):
+    api = FlakyApi(429, failures=1)
+    monkeypatch.setattr(weather_client, "_get", api)
+    failures = []
+
+    result = fetch_hourly([(40.0, -75.0)], START, END, now=NOW, failures=failures)
+
+    assert api.calls == 2
+    assert no_sleep == [1.5]
+    assert result[snap(40.0, -75.0)] is not None
+    assert failures == []
+
+
+def test_a_request_that_keeps_failing_is_reported_with_its_status(monkeypatch, no_sleep):
+    api = FlakyApi(429, failures=5)
+    monkeypatch.setattr(weather_client, "_get", api)
+    failures = []
+
+    result = fetch_hourly([(40.0, -75.0)], START, END, now=NOW, failures=failures)
+
+    assert api.calls == 2  # one try and one retry, not a loop
+    assert result[snap(40.0, -75.0)] is None
+    assert failures == [429]
+
+
+def test_a_bad_request_is_not_retried(monkeypatch, no_sleep):
+    api = FlakyApi(400, failures=5)
+    monkeypatch.setattr(weather_client, "_get", api)
+    failures = []
+
+    fetch_hourly([(40.0, -75.0)], START, END, now=NOW, failures=failures)
+
+    assert api.calls == 1
+    assert no_sleep == []
+    assert failures == [400]

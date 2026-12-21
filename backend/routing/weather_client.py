@@ -1,6 +1,7 @@
 """Open-Meteo hourly forecasts, batched, cached and converted to the units the rules use."""
 
 import logging
+import time
 from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ CHUNK_SIZE = 100
 WORKERS = 4
 CACHE_TTL_S = 30 * 60
 TIMEOUT_S = 20
+RETRY_DELAY_S = 1.5
+RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 FORECAST_HORIZON_DAYS = 15  # Open-Meteo serves today plus 15 days
 HOUR_TOLERANCE = timedelta(minutes=30)  # an hourly value covers the half hour either side
 MM_PER_INCH = 25.4
@@ -84,7 +87,20 @@ def _parse(item: dict | None) -> HourlySeries | None:
         return None
 
 
-def _fetch_chunk(chunk: list[LatLng], start: date, end: date) -> list[HourlySeries | None]:
+def _get_with_retry(params: dict) -> list | dict:
+    """One more try after a short pause for a busy or briefly unreachable service."""
+    try:
+        return _get(params)
+    except UpstreamError as error:
+        if error.status not in RETRYABLE_STATUSES:
+            raise
+        time.sleep(RETRY_DELAY_S)
+        return _get(params)
+
+
+def _fetch_chunk(
+    chunk: list[LatLng], start: date, end: date, failures: list[int]
+) -> list[HourlySeries | None]:
     params = {
         "latitude": ",".join(str(lat) for lat, _ in chunk),
         "longitude": ",".join(str(lng) for _, lng in chunk),
@@ -95,9 +111,10 @@ def _fetch_chunk(chunk: list[LatLng], start: date, end: date) -> list[HourlySeri
         "end_date": end.isoformat(),
     }
     try:
-        data = _get(params)
+        data = _get_with_retry(params)
     except UpstreamError as error:
         logger.warning("Open-Meteo chunk failed with status %s", error.status)
+        failures.append(error.status)
         return [None] * len(chunk)
     items = data if isinstance(data, list) else [data]
     return [_parse(items[i]) if i < len(items) else None for i in range(len(chunk))]
@@ -108,8 +125,12 @@ def fetch_hourly(
     start: datetime,
     end: datetime,
     now: datetime | None = None,
+    failures: list[int] | None = None,
 ) -> dict[LatLng, HourlySeries | None]:
-    """Forecast for each distinct snapped point covering [start, end]. `None` means unknown."""
+    """Forecast for each distinct snapped point covering [start, end]. `None` means unknown.
+
+    If `failures` is given, the upstream status of every failed request is appended to it.
+    """
     now = now or datetime.now(UTC)
     snapped = list(dict.fromkeys(snap(lat, lng) for lat, lng in points))
     result: dict[LatLng, HourlySeries | None] = dict.fromkeys(snapped)
@@ -130,14 +151,19 @@ def fetch_hourly(
         else:
             result[point] = cached
 
+    failed_statuses: list[int] = []
     chunks = [missing[i : i + CHUNK_SIZE] for i in range(0, len(missing), CHUNK_SIZE)]
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        fetched = pool.map(lambda chunk: _fetch_chunk(chunk, start_date, end_date), chunks)
+        fetched = pool.map(
+            lambda chunk: _fetch_chunk(chunk, start_date, end_date, failed_statuses), chunks
+        )
         for chunk, series_list in zip(chunks, fetched, strict=True):
             for point, series in zip(chunk, series_list, strict=True):
                 result[point] = series
                 if series is not None:
                     cache.set(cache_key(point), series, CACHE_TTL_S)
+    if failures is not None:
+        failures.extend(failed_statuses)
     return result
 
 
