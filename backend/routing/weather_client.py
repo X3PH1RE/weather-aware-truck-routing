@@ -23,7 +23,7 @@ CHUNK_SIZE = 100
 WORKERS = 4
 CACHE_TTL_S = 30 * 60
 TIMEOUT_S = 20
-RETRY_DELAY_S = 1.5
+RETRY_DELAY_S = 3.0
 RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 FORECAST_HORIZON_DAYS = 15  # Open-Meteo serves today plus 15 days
 HOUR_TOLERANCE = timedelta(minutes=30)  # an hourly value covers the half hour either side
@@ -48,6 +48,15 @@ def snap(lat: float, lng: float) -> LatLng:
     )
 
 
+def _reason(response: requests.Response) -> str:
+    """Open-Meteo says which limit was hit. It goes to our logs only, never to the browser."""
+    try:
+        reason = response.json().get("reason")
+    except (ValueError, AttributeError):
+        return ""
+    return f" ({str(reason)[:200]})" if reason else ""
+
+
 def _get(params: dict) -> list | dict:
     try:
         response = requests.get(API_URL, params=params, timeout=TIMEOUT_S)
@@ -55,7 +64,8 @@ def _get(params: dict) -> list | dict:
         raise UpstreamError(503, "Could not reach the weather service.") from None
     if response.status_code != 200:
         raise UpstreamError(
-            response.status_code, f"The weather service returned status {response.status_code}."
+            response.status_code,
+            f"The weather service returned status {response.status_code}{_reason(response)}.",
         )
     try:
         return response.json()
@@ -113,7 +123,7 @@ def _fetch_chunk(
     try:
         data = _get_with_retry(params)
     except UpstreamError as error:
-        logger.warning("Open-Meteo chunk failed with status %s", error.status)
+        logger.warning("Open-Meteo chunk failed with status %s: %s", error.status, error.message)
         failures.append(error.status)
         return [None] * len(chunk)
     items = data if isinstance(data, list) else [data]
